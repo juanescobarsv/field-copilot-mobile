@@ -4,6 +4,7 @@ import {
   HlcSchema,
   type Clock,
   type Hlc,
+  type Mutation,
   type SyncEngine,
   type SyncEvent,
   type SyncStore,
@@ -28,8 +29,29 @@ export type ConflictEntry = {
   loserNode: string;
   winnerHlc: Hlc | null;
   loserHlc: Hlc | null;
+  winnerValue: unknown;
+  loserValue: unknown;
+  seen: boolean;
   rule: string;
 };
+
+export type QueuedCapture = {
+  id: string;
+  targetId: string;
+  fixtureId: string;
+  finals: string[];
+};
+
+const QueuedCaptures = z.array(
+  z.object({
+    id: z.string(),
+    targetId: z.string(),
+    fixtureId: z.string(),
+    finals: z.array(z.string()),
+  }),
+);
+
+const QUEUE_KEY = "capture_queue";
 
 export type SyncLogEntry = { at: number; kind: SyncEvent["type"]; text: string };
 
@@ -40,6 +62,9 @@ export type ViewState = {
   failures: number;
   lastError: string | null;
   initialSync: "pending" | "done" | "failed";
+  offline: boolean;
+  nodeId: string;
+  queued: QueuedCapture[];
 };
 
 export type AppModel = {
@@ -49,6 +74,11 @@ export type AppModel = {
   bindEngine(engine: SyncEngine): void;
   requestSync(): void;
   editField: LocalStore["editField"];
+  setOffline(offline: boolean): void;
+  queueCapture(capture: Omit<QueuedCapture, "id">): void;
+  takeQueued(): QueuedCapture | undefined;
+  markSeen(workOrderId: string): void;
+  simulateDeviceB(workOrderId: string, status: string): Promise<void>;
   onSyncEvent(e: SyncEvent): void;
   refresh(): void;
 };
@@ -63,7 +93,12 @@ const ConflictRow = z.object({
   loser_node: z.string(),
   winner_hlc: z.string().nullable(),
   loser_hlc: z.string().nullable(),
+  winner_value: z.string().nullable(),
+  loser_value: z.string().nullable(),
+  seen: z.number(),
 });
+
+const parseValue = (raw: string | null): unknown => (raw === null ? undefined : JSON.parse(raw));
 
 const parseHlc = (raw: string | null): Hlc | null =>
   raw === null ? null : HlcSchema.parse(JSON.parse(raw));
@@ -85,6 +120,9 @@ function readConflicts(db: SqlDb): ConflictEntry[] {
       loserNode: r.loser_node,
       winnerHlc: parseHlc(r.winner_hlc),
       loserHlc: parseHlc(r.loser_hlc),
+      winnerValue: parseValue(r.winner_value),
+      loserValue: parseValue(r.loser_value),
+      seen: r.seen === 1,
       rule: r.item_id === null ? RULE_SCALAR : RULE_ITEM,
     }));
 }
@@ -111,13 +149,12 @@ export function matchesQuery(order: WorkOrder, query: string): boolean {
 }
 
 export function pillFor(view: ViewState, orderId: string): { status: Status; label: string } {
-  if (view.conflicts.some((c) => c.workOrderId === orderId)) {
-    return { status: "serious", label: "Conflict" };
-  }
   const pending = view.pending[orderId] ?? 0;
-  return pending > 0
-    ? { status: "warning", label: `Pending ${pending}` }
-    : { status: "good", label: "Synced" };
+  if (pending > 0) return { status: "warning", label: `Pending ${pending}` };
+  const lost = view.conflicts.some(
+    (c) => c.workOrderId === orderId && !c.seen && c.loserNode === view.nodeId,
+  );
+  return lost ? { status: "serious", label: "Conflict" } : { status: "good", label: "Synced" };
 }
 
 export function pendingTotal(view: ViewState): number {
@@ -126,9 +163,16 @@ export function pendingTotal(view: ViewState): number {
 
 export const isBlocked = (view: ViewState): boolean => view.failures >= BLOCKED_AFTER;
 
-export type AppModelDeps = { db: SqlDb; clock: Clock; newId: () => string };
+export type AppModelDeps = {
+  db: SqlDb;
+  clock: Clock;
+  newId: () => string;
+  remotePush?: (mutations: Mutation[]) => Promise<unknown>;
+};
 
-export function createAppModel({ db, clock, newId }: AppModelDeps): AppModel {
+export const DEVICE_B_NODE = "device-b-demo";
+
+export function createAppModel({ db, clock, newId, remotePush }: AppModelDeps): AppModel {
   const local = createLocalStore({ db, clock, newId });
   const syncStore = createSqliteSyncStore(db, () => clock.now());
   let engine: SyncEngine | undefined;
@@ -139,8 +183,24 @@ export function createAppModel({ db, clock, newId }: AppModelDeps): AppModel {
     return { pending, conflicts: readConflicts(db) };
   };
 
+  const readQueue = (): QueuedCapture[] => {
+    const row = db.all("SELECT value FROM meta WHERE key = ?", [QUEUE_KEY])[0] as
+      { value: string } | undefined;
+    return row === undefined ? [] : QueuedCaptures.parse(JSON.parse(row.value));
+  };
+  const writeQueue = (queued: QueuedCapture[]) => {
+    db.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [
+      QUEUE_KEY,
+      JSON.stringify(queued),
+    ]);
+    view.setState({ queued });
+  };
+
   const view = createStore<ViewState>(() => ({
     ...readView(),
+    offline: false,
+    nodeId: local.getState().nodeId,
+    queued: readQueue(),
     events: [],
     failures: 0,
     lastError: null,
@@ -166,6 +226,38 @@ export function createAppModel({ db, clock, newId }: AppModelDeps): AppModel {
       void engine?.requestSync();
       return mutation;
     },
+    setOffline(offline) {
+      engine?.setManualOffline(offline);
+      view.setState({ offline: engine ? !engine.isOnline() : offline });
+      if (offline) void engine?.requestSync();
+    },
+    queueCapture(capture) {
+      writeQueue([...view.getState().queued, { id: newId(), ...capture }]);
+    },
+    takeQueued() {
+      const [first, ...rest] = view.getState().queued;
+      if (first) writeQueue(rest);
+      return first;
+    },
+    markSeen(workOrderId) {
+      db.run("UPDATE conflict_log SET seen = 1 WHERE work_order_id = ?", [workOrderId]);
+      view.setState(readView());
+    },
+    async simulateDeviceB(workOrderId, status) {
+      if (!remotePush) throw new Error("device B simulation needs a server");
+      const wall = clock.now();
+      await remotePush([
+        {
+          mutationId: newId(),
+          workOrderId,
+          field: "status",
+          hlc: { wall, counter: 0, node: DEVICE_B_NODE },
+          op: "set",
+          value: status,
+        },
+      ]);
+      void engine?.requestSync();
+    },
     onSyncEvent(e) {
       refresh();
       const entry: SyncLogEntry = { at: clock.now(), kind: e.type, text: describeEvent(e) };
@@ -179,7 +271,10 @@ export function createAppModel({ db, clock, newId }: AppModelDeps): AppModel {
               initialSync: initialSync === "done" ? "done" : "failed",
             }
           : {}),
-        ...(e.type === "idle" ? { failures: 0, lastError: null, initialSync: "done" } : {}),
+        ...(e.type === "idle"
+          ? { failures: 0, lastError: null, initialSync: "done", offline: false }
+          : {}),
+        ...(e.type === "offline" ? { offline: true } : {}),
       });
     },
     refresh,

@@ -1,6 +1,6 @@
 import NetInfo from "@react-native-community/netinfo";
 import { AppState, Platform } from "react-native";
-import { systemClock } from "@field/shared";
+import { createHttpTransport, systemClock } from "@field/shared";
 import { resolveApiBase, type ApiEnv } from "./extraction/config";
 import { createAppModel, type AppModel } from "./app-model";
 import { startSync } from "./sync/start-sync";
@@ -24,8 +24,14 @@ export const apiEnv = (): ApiEnv => ({
 export async function bootApp(): Promise<{ model: AppModel; stop(): void }> {
   const { openExpoDb } = await import("./db/expo-db");
   const db = await openExpoDb("field.db");
-  const model = createAppModel({ db, clock: systemClock, newId });
   const baseUrl = resolveApiBase(apiEnv());
+  const remote = createHttpTransport(baseUrl);
+  const model = createAppModel({
+    db,
+    clock: systemClock,
+    newId,
+    remotePush: (mutations) => remote.push(mutations),
+  });
   const sync = startSync({
     store: model.syncStore,
     baseUrl,

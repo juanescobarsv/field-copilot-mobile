@@ -142,7 +142,7 @@ describe("app model and screens", () => {
           field: "title",
           winnerMutationId: "w",
           loserMutationId: "l",
-          loserNode: "n2",
+          loserNode: model.local.getState().nodeId,
         },
       ],
       [],
@@ -251,8 +251,8 @@ describe("app model and screens", () => {
     model.refresh();
     await show(<SyncLogScreen />);
     expect(screen.getByText("wo-1 title")).toBeTruthy();
-    expect(screen.getByText(/winner m-win/)).toBeTruthy();
-    expect(screen.getByText(/loser m-lose/)).toBeTruthy();
+    expect(screen.getByText(/^winner .* m-win/)).toBeTruthy();
+    expect(screen.getByText(/^loser .* m-lose/)).toBeTruthy();
     expect(screen.getByText(/200:1:node-a/)).toBeTruthy();
     expect(screen.getByText(/100:0:node-b/)).toBeTruthy();
     expect(screen.getByText(/Higher HLC wins/)).toBeTruthy();

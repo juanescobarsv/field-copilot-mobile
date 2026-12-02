@@ -25,7 +25,12 @@ export default function Records() {
   let body;
   if (orders.length === 0) {
     body =
-      view.initialSync === "pending" ? (
+      view.initialSync === "pending" && view.offline ? (
+        <EmptyState
+          title="Offline, no records yet"
+          body="No records are stored on this device. They download when you go online."
+        />
+      ) : view.initialSync === "pending" ? (
         <Skeleton />
       ) : view.initialSync === "failed" ? (
         <ErrorState

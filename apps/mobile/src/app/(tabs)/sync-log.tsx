@@ -7,6 +7,8 @@ import { useTheme } from "../../theme";
 import { fonts } from "../../tokens";
 
 const hlcText = (h: Hlc | null) => (h ? `${h.wall}:${h.counter}:${h.node}` : "HLC unknown");
+const valueText = (v: unknown) =>
+  v === undefined ? "value unknown" : typeof v === "string" ? v : JSON.stringify(v);
 const clockText = (ms: number) => new Date(ms).toISOString().slice(11, 19);
 
 export default function SyncLog() {
@@ -44,9 +46,11 @@ export default function SyncLog() {
                 <Text style={{ color: colors.text, fontFamily: fonts.sansMedium, fontSize: 14 }}>
                   {`${c.workOrderId} ${c.field}${c.itemId ? ` (${c.itemId})` : ""}`}
                 </Text>
-                <Text style={mono}>{`winner ${c.winnerMutationId} · ${hlcText(c.winnerHlc)}`}</Text>
                 <Text style={mono}>
-                  {`loser ${c.loserMutationId} (${c.loserNode}) · ${hlcText(c.loserHlc)}`}
+                  {`winner "${valueText(c.winnerValue)}" ${c.winnerMutationId} · ${hlcText(c.winnerHlc)}`}
+                </Text>
+                <Text style={mono}>
+                  {`loser "${valueText(c.loserValue)}" ${c.loserMutationId} (${c.loserNode}) · ${hlcText(c.loserHlc)}`}
                 </Text>
                 <Text style={{ color: colors.text2, fontFamily: fonts.sans, fontSize: 12 }}>
                   {c.rule}

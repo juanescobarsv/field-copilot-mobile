@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { FIELD_NAMES, TRANSCRIPT_FIXTURES, WorkOrderStatus, type FieldName } from "@field/shared";
-import { useApp, useOrders } from "../app-context";
+import { FIELD_NAMES, TRANSCRIPT_FIXTURES, finalTexts, type FieldName } from "@field/shared";
+import { useApp, useOrders, useView } from "../app-context";
 import {
   Button,
   ConfidenceMeter,
@@ -9,6 +9,7 @@ import {
   Panel,
   Row,
   Screen,
+  StatusChoice,
   StatusPill,
   TextField,
 } from "../components";
@@ -21,6 +22,7 @@ import {
   createFixtureSource,
   FIXTURE_LABEL,
   type FixtureTimers,
+  type TranscriptSource,
   type SpeechModule,
 } from "../extraction/transcript-source";
 import { useTheme } from "../theme";
@@ -39,10 +41,25 @@ const FIELD_LABELS: Record<FieldName, string> = {
   notes: "Notes",
 };
 
+export const QUEUED_LABEL = "Queued for extraction";
+
+function createQueuedSource(finals: string[]): TranscriptSource {
+  return {
+    id: "fixture",
+    label: FIXTURE_LABEL,
+    start(h) {
+      for (const text of finals) h.onFinal(text);
+      h.onEnd();
+    },
+    stop() {},
+  };
+}
+
 export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
   const { colors, name: themeName, setMode } = useTheme();
   const model = useApp();
   const orders = useOrders();
+  const { offline, queued } = useView();
   const extractionDeps = useMemo(() => ({ connect: deps.connect }), [deps.connect]);
   const { fields, status, transcript, done, error, start, stop, edit } =
     useExtraction(extractionDeps);
@@ -59,6 +76,11 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
     if (!fixture) return;
     setSaved(null);
     if (target) setTargetId(target.id);
+    if (offline) {
+      if (target)
+        model.queueCapture({ targetId: target.id, fixtureId, finals: finalTexts(fixture) });
+      return;
+    }
     setSpeechError(null);
     start(extractionConfigFor(deps.env, fixtureId), createFixtureSource(fixture, deps.timers));
   };
@@ -90,6 +112,19 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
   };
 
   const reviewing = status === "done" && saved === null;
+  const busy = status === "listening" || reviewing;
+
+  useEffect(() => {
+    if (offline || busy || queued.length === 0) return;
+    const item = model.takeQueued();
+    if (!item) return;
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setSaved(null);
+    setTargetId(item.targetId);
+    setSpeechError(null);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    start(extractionConfigFor(deps.env, item.fixtureId), createQueuedSource(item.finals));
+  }, [offline, busy, queued.length, model, start, deps.env]);
 
   return (
     <Screen>
@@ -127,6 +162,19 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
             </View>
           ) : null}
         </Panel>
+
+        {queued.length > 0 ? (
+          <Panel title={QUEUED_LABEL}>
+            {queued.map((q) => (
+              <Row
+                key={q.id}
+                label={q.finals.join(" ")}
+                value={FIXTURE_LABEL}
+                trailing={<StatusPill status="warning" label={QUEUED_LABEL} />}
+              />
+            ))}
+          </Panel>
+        ) : null}
 
         <Panel title="Live transcript">
           <View style={{ padding: 12, gap: 8 }}>
@@ -215,26 +263,5 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
         />
       </ScrollView>
     </Screen>
-  );
-}
-
-function StatusChoice({ value, onChange }: { value: string; onChange(v: string): void }) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ gap: 4 }}>
-      <Text style={{ color: colors.text2, fontFamily: fonts.sansMedium, fontSize: 12 }}>
-        {FIELD_LABELS.status}
-      </Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        {WorkOrderStatus.options.map((s) => (
-          <Button
-            key={s}
-            label={s === value ? `✓ ${s}` : s}
-            variant={s === value ? "primary" : "secondary"}
-            onPress={() => onChange(s)}
-          />
-        ))}
-      </View>
-    </View>
   );
 }

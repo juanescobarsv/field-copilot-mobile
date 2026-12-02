@@ -33,6 +33,9 @@ CREATE TABLE IF NOT EXISTS conflict_log (
   loser_node TEXT NOT NULL,
   winner_hlc TEXT,
   loser_hlc TEXT,
+  winner_value TEXT,
+  loser_value TEXT,
+  seen INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS meta (
@@ -46,9 +49,19 @@ export function migrate(db: SqlDb): void {
   const columns = db
     .all("PRAGMA table_info(conflict_log)")
     .map((r) => String((r as { name: string }).name));
-  for (const column of ["winner_hlc", "loser_hlc"]) {
-    if (!columns.includes(column)) db.exec(`ALTER TABLE conflict_log ADD COLUMN ${column} TEXT`);
+  const added = [
+    ["winner_hlc", "TEXT"],
+    ["loser_hlc", "TEXT"],
+    ["winner_value", "TEXT"],
+    ["loser_value", "TEXT"],
+    ["seen", "INTEGER NOT NULL DEFAULT 0"],
+  ] as const;
+  for (const [column, type] of added) {
+    if (!columns.includes(column)) db.exec(`ALTER TABLE conflict_log ADD COLUMN ${column} ${type}`);
   }
+  db.exec(`CREATE INDEX IF NOT EXISTS conflict_log_winner ON conflict_log (winner_mutation_id);
+CREATE INDEX IF NOT EXISTS conflict_log_loser ON conflict_log (loser_mutation_id);
+CREATE INDEX IF NOT EXISTS conflict_log_order ON conflict_log (work_order_id);`);
 }
 
 const WorkOrderRow = z.object({

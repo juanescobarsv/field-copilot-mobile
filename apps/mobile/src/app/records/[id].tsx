@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { ScrollView, Text, View } from "react-native";
+import { WorkOrderStatus } from "@field/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useOrders, useView } from "../../app-context";
+import { useApp, useOrders, useView } from "../../app-context";
 import { pillFor } from "../../app-model";
 import {
   Button,
@@ -11,21 +13,31 @@ import {
   SampleBadge,
   Screen,
   Skeleton,
+  StatusChoice,
   StatusPill,
 } from "../../components";
 import { useTheme } from "../../theme";
 import { fonts } from "../../tokens";
 
+const DEMO = process.env.EXPO_PUBLIC_DEMO !== "0";
+
+const STATUS_OPTIONS = WorkOrderStatus.options;
+const nextStatus = (current: string) =>
+  STATUS_OPTIONS[(STATUS_OPTIONS.indexOf(current as never) + 1) % STATUS_OPTIONS.length] ?? "open";
+
 export default function RecordDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const model = useApp();
   const orders = useOrders();
   const view = useView();
   const router = useRouter();
   const { colors } = useTheme();
   const order = orders.find((o) => o.id === id);
-  const back = (
-    <Button label="Back to records" variant="secondary" onPress={() => router.push("/records")} />
-  );
+  useEffect(() => {
+    if (id) model.markSeen(id);
+  }, [id, model]);
+  const goBack = () => router.dismissTo("/(tabs)/records");
+  const back = <Button label="Back to records" variant="secondary" onPress={goBack} />;
 
   if (!order) {
     return (
@@ -69,6 +81,28 @@ export default function RecordDetail() {
           <Row label="Status" value={order.status} />
           <Row label="Site" value={order.site} />
           <Row label="Asset" value={order.asset} />
+        </Panel>
+        <Panel title="Change status">
+          <View style={{ padding: 12 }}>
+            <StatusChoice
+              value={order.status}
+              onChange={(v) => model.editField(order.id, "status", v)}
+            />
+          </View>
+          {DEMO ? (
+            <View style={{ padding: 12, gap: 6 }}>
+              <Text style={{ color: colors.text2, fontFamily: fonts.mono, fontSize: 12 }}>
+                Demo control, not a real second device
+              </Text>
+              <Button
+                label="Simulate edit from device B"
+                variant="secondary"
+                onPress={() =>
+                  model.simulateDeviceB(order.id, nextStatus(order.status)).catch(() => {})
+                }
+              />
+            </View>
+          ) : null}
         </Panel>
         <Panel title="Notes">
           {order.notes ? (

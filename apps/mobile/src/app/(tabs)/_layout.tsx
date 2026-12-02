@@ -1,4 +1,5 @@
 import { Tabs } from "expo-router";
+import { OfflineSwitch } from "../../components";
 import { useTheme } from "../../theme";
 import { fonts } from "../../tokens";
 
@@ -7,6 +8,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
+        headerRight: () => <OfflineSwitch />,
         headerStyle: { backgroundColor: colors.surface },
         headerTintColor: colors.text,
         headerTitleStyle: { fontFamily: fonts.sansMedium },
