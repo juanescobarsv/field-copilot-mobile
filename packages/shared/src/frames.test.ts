@@ -1,5 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { ClientFrame, MAX_SEGMENT_CHARS, ServerFrame } from "./frames.js";
+import {
+  ClientFrame,
+  MAX_ERROR_MESSAGE_CHARS,
+  MAX_EVIDENCE_CHARS,
+  MAX_SEGMENT_CHARS,
+  ServerFrame,
+} from "./frames.js";
+
+describe("server frame size caps", () => {
+  const field = { type: "field", name: "title", value: "t", confidence: 0.9 };
+  it("accepts evidence and message at the cap and rejects one char over", () => {
+    expect(
+      ServerFrame.safeParse({ ...field, evidence: "e".repeat(MAX_EVIDENCE_CHARS) }).success,
+    ).toBe(true);
+    expect(
+      ServerFrame.safeParse({ ...field, evidence: "e".repeat(MAX_EVIDENCE_CHARS + 1) }).success,
+    ).toBe(false);
+    const error = { type: "error", code: "extraction_failed" };
+    expect(
+      ServerFrame.safeParse({ ...error, message: "m".repeat(MAX_ERROR_MESSAGE_CHARS) }).success,
+    ).toBe(true);
+    expect(
+      ServerFrame.safeParse({ ...error, message: "m".repeat(MAX_ERROR_MESSAGE_CHARS + 1) }).success,
+    ).toBe(false);
+  });
+});
 
 describe("frames", () => {
   it("accepts each client frame type", () => {

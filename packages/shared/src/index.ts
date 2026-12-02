@@ -7,3 +7,4 @@ export * from "./seed.js";
 export * from "./sync-protocol.js";
 export * from "./sync-client.js";
 export * from "./frames.js";
+export * from "./transcripts.js";

@@ -1,10 +1,17 @@
 import { createExtractionSession, type LlmProvider } from "@field/ai";
-import type { ClientFrame, Clock, ServerFrame } from "@field/shared";
+import {
+  finalTexts,
+  findTranscriptFixture,
+  TRANSCRIPT_FIXTURES,
+  type ClientFrame,
+  type Clock,
+  type ServerFrame,
+  type TranscriptFixture,
+} from "@field/shared";
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import { z } from "zod";
 import { createBudget, guardProvider, type BudgetLimits } from "./budget.js";
 import { AppError } from "./errors.js";
-import { findTranscriptFixture } from "./transcripts.js";
 
 export const MAX_LIVE_CALLS_PER_CONNECTION = 20;
 
@@ -13,6 +20,7 @@ export type ExtractRoutesOptions = {
   provider: LlmProvider;
   limits: BudgetLimits;
   wsIdleMs: number;
+  fixtures?: readonly TranscriptFixture[];
 };
 
 export const MAX_STREAM_BODY_BYTES = 1024;
@@ -69,7 +77,7 @@ export async function extractRoutes(app: FastifyInstance, opts: ExtractRoutesOpt
 
   app.post("/api/extract/stream", { bodyLimit: MAX_STREAM_BODY_BYTES }, async (req, reply) => {
     const { fixture: id } = StreamBody.parse(req.body);
-    const fixture = findTranscriptFixture(id);
+    const fixture = findTranscriptFixture(id, opts.fixtures ?? TRANSCRIPT_FIXTURES);
     if (!fixture) throw new AppError(404, "fixture_not_found", "Unknown transcript fixture.");
 
     reply.hijack();
@@ -81,7 +89,7 @@ export async function extractRoutes(app: FastifyInstance, opts: ExtractRoutesOpt
     res.on("close", () => session.close());
     const frames: ClientFrame[] = [
       { type: "start" },
-      ...fixture.segments.map((text): ClientFrame => ({ type: "final", text })),
+      ...finalTexts(fixture).map((text): ClientFrame => ({ type: "final", text })),
       { type: "end" },
     ];
     for (const frame of frames) await session.handle(frame);

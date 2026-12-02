@@ -1,3 +1,5 @@
+import { TRANSCRIPT_FIXTURE_LABEL } from "@field/shared";
+
 export type SourceId = "fixture" | "device";
 
 export type TranscriptHandlers = {
@@ -22,7 +24,7 @@ export type FixtureTimers = {
   clearTimeout(handle: unknown): void;
 };
 
-export const FIXTURE_LABEL = "Transcript fixture";
+export const FIXTURE_LABEL = TRANSCRIPT_FIXTURE_LABEL;
 
 export function createFixtureSource(
   fixture: TranscriptFixture,
@@ -61,6 +63,7 @@ export type SpeechModule = {
   start(options: SpeechStartOptions): void;
   stop(): void;
   supportsOnDevice(): boolean;
+  requestPermissions(): Promise<boolean>;
   onResult(listener: (e: { isFinal: boolean; transcript: string }) => void): { remove(): void };
   onEnd(listener: () => void): { remove(): void };
   onError(listener: (e: { error: string; message: string }) => void): { remove(): void };
@@ -68,22 +71,38 @@ export type SpeechModule = {
 
 export function createDeviceSource(speech: SpeechModule, lang = "en-US"): TranscriptSource {
   let subs: { remove(): void }[] = [];
+  let generation = 0;
   return {
     id: "device",
     label: "On-device dictation",
     start(h) {
-      if (!speech.supportsOnDevice()) {
-        h.onError(new Error("on_device_unsupported"));
-        return;
-      }
-      subs = [
-        speech.onResult((e) => (e.isFinal ? h.onFinal(e.transcript) : h.onPartial(e.transcript))),
-        speech.onEnd(() => h.onEnd()),
-        speech.onError((e) => h.onError(new Error(`${e.error}: ${e.message}`))),
-      ];
-      speech.start({ lang, interimResults: true, requiresOnDeviceRecognition: true });
+      const mine = ++generation;
+      void (async () => {
+        if (!speech.supportsOnDevice()) {
+          h.onError(new Error("on_device_unsupported"));
+          return;
+        }
+        let granted = false;
+        try {
+          granted = await speech.requestPermissions();
+        } catch {
+          granted = false;
+        }
+        if (mine !== generation) return;
+        if (!granted) {
+          h.onError(new Error("permission_denied"));
+          return;
+        }
+        subs = [
+          speech.onResult((e) => (e.isFinal ? h.onFinal(e.transcript) : h.onPartial(e.transcript))),
+          speech.onEnd(() => h.onEnd()),
+          speech.onError((e) => h.onError(new Error(`${e.error}: ${e.message}`))),
+        ];
+        speech.start({ lang, interimResults: true, requiresOnDeviceRecognition: true });
+      })();
     },
     stop() {
+      generation += 1;
       speech.stop();
       for (const s of subs) s.remove();
       subs = [];

@@ -4,7 +4,7 @@ import websocket from "@fastify/websocket";
 import Fastify from "fastify";
 import pg from "pg";
 import { bundledFixtures, createProvider, type LlmProvider } from "@field/ai";
-import { systemClock, type Clock } from "@field/shared";
+import { systemClock, type Clock, type TranscriptFixture } from "@field/shared";
 import { parseBudgetLimits, type BudgetLimits } from "./budget.js";
 import type { Env } from "./env.js";
 import { errorHandler } from "./errors.js";
@@ -22,6 +22,7 @@ export type AppOptions = {
   provider?: LlmProvider;
   limits?: BudgetLimits;
   wsIdleMs?: number;
+  transcriptFixtures?: readonly TranscriptFixture[];
 };
 
 export async function buildApp({
@@ -31,6 +32,7 @@ export async function buildApp({
   provider = createProvider("replay", { fixtures: bundledFixtures }),
   limits = parseBudgetLimits({}),
   wsIdleMs = WS_IDLE_MS,
+  transcriptFixtures,
 }: AppOptions) {
   const app = Fastify({
     logger: { level: env.LOG_LEVEL, ...(logStream ? { stream: logStream } : {}) },
@@ -55,7 +57,13 @@ export async function buildApp({
     }
   });
   await app.register(syncRoutes, { clock });
-  await app.register(extractRoutes, { clock, provider, limits, wsIdleMs });
+  await app.register(extractRoutes, {
+    clock,
+    provider,
+    limits,
+    wsIdleMs,
+    ...(transcriptFixtures ? { fixtures: transcriptFixtures } : {}),
+  });
   return app;
 }
 

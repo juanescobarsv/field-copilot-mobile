@@ -88,6 +88,8 @@ function collect(config: ExtractionConfig) {
   return { frames, errors, conn, closedP };
 }
 
+const flush = () => act(async () => {});
+
 describe("transports", () => {
   it("ws and http-ndjson parse the same frame sequence", async () => {
     const ws = collect({
@@ -141,6 +143,62 @@ describe("transports", () => {
     expect(nd.errors).toHaveLength(1);
     expect(nd.frames).toEqual([FRAMES[3]]);
   }, 10_000);
+
+  it("ndjson posts the fixture id under the key the server reads", async () => {
+    let body: unknown;
+    const fetchImpl = (async (_url: string, init: { body: string }) => {
+      body = JSON.parse(init.body);
+      return new Response(null, { status: 500 });
+    }) as unknown as typeof fetch;
+    const nd = collect({ kind: "http-ndjson", url: "http://stub/x", fixtureId: "f1", fetchImpl });
+    await nd.closedP;
+    expect(body).toEqual({ fixture: "f1" });
+  });
+
+  it("ndjson rejects a line over the cap instead of buffering it", async () => {
+    const huge = { type: "error", code: "extraction_failed", message: "x" };
+    const text = `${JSON.stringify(huge)}${" ".repeat(100_000)}\n${JSON.stringify(FRAMES[3])}\n`;
+    const fetchImpl = (async () =>
+      new Response(new TextEncoder().encode(text), { status: 200 })) as typeof fetch;
+    const nd = collect({ kind: "http-ndjson", url: "http://stub/x", fixtureId: "f", fetchImpl });
+    await nd.closedP;
+    expect(nd.errors.map((e) => e.message)).toContain("extraction frame too long");
+    expect(nd.frames).toEqual([FRAMES[3]]);
+  });
+
+  it("ndjson cancels the stream on an unterminated line over the cap", async () => {
+    const enc = new TextEncoder();
+    let pulls = 0;
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        controller.enqueue(enc.encode(pulls === 1 ? "x".repeat(100_000) : "x".repeat(10)));
+        if (pulls === 3) controller.close();
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const fetchImpl = (async () => new Response(body, { status: 200 })) as typeof fetch;
+    const nd = collect({ kind: "http-ndjson", url: "http://stub/x", fixtureId: "f", fetchImpl });
+    await nd.closedP;
+    expect(nd.errors.map((e) => e.message)).toEqual(["extraction frame too long"]);
+    expect(cancelled).toBe(true);
+    expect(pulls).toBeLessThanOrEqual(2);
+  });
+
+  it("ws rejects an oversized message", () => {
+    const ws = collect({
+      kind: "ws",
+      url: "ws://stub",
+      WebSocketImpl: StubSocket as unknown as typeof WebSocket,
+    });
+    StubSocket.last.open();
+    StubSocket.last.onmessage?.({ data: "x".repeat(100_000) });
+    expect(ws.errors.map((e) => e.message)).toEqual(["extraction frame too long"]);
+    expect(ws.frames).toEqual([]);
+  });
 
   it("ws queues client frames until the socket opens", async () => {
     const ws = collect({
@@ -290,6 +348,17 @@ describe("transcript sources", () => {
     onError: jest.fn(),
   });
 
+  const deviceSpeech = (over: Partial<SpeechModule> = {}): SpeechModule => ({
+    start: jest.fn(),
+    stop: jest.fn(),
+    supportsOnDevice: () => true,
+    requestPermissions: async () => true,
+    onResult: () => ({ remove: jest.fn() }),
+    onEnd: () => ({ remove: jest.fn() }),
+    onError: () => ({ remove: jest.fn() }),
+    ...over,
+  });
+
   it("device source fails closed when on-device recognition is unsupported", async () => {
     const start = jest.fn();
     const h = handlers();
@@ -297,6 +366,7 @@ describe("transcript sources", () => {
       start,
       stop: jest.fn(),
       supportsOnDevice: () => false,
+      requestPermissions: async () => true,
       onResult: () => ({ remove: jest.fn() }),
       onEnd: () => ({ remove: jest.fn() }),
       onError: () => ({ remove: jest.fn() }),
@@ -313,6 +383,7 @@ describe("transcript sources", () => {
       start,
       stop: jest.fn(),
       supportsOnDevice: () => true,
+      requestPermissions: async () => true,
       onResult: () => ({ remove: jest.fn() }),
       onEnd: () => ({ remove: jest.fn() }),
       onError: () => ({ remove: jest.fn() }),
@@ -323,9 +394,48 @@ describe("transcript sources", () => {
       onEnd: jest.fn(),
       onError: jest.fn(),
     });
+    await flush();
     expect(start).toHaveBeenCalledWith(
       expect.objectContaining({ requiresOnDeviceRecognition: true }),
     );
+  });
+
+  it("device source requests permission before it starts recognition", async () => {
+    const order: string[] = [];
+    const speech = deviceSpeech({
+      requestPermissions: async () => {
+        order.push("permission");
+        return true;
+      },
+      start: () => order.push("start"),
+    });
+    createDeviceSource(speech).start(handlers());
+    await flush();
+    expect(order).toEqual(["permission", "start"]);
+  });
+
+  it("device source never starts when permission is denied", async () => {
+    const start = jest.fn();
+    const h = handlers();
+    createDeviceSource(deviceSpeech({ requestPermissions: async () => false, start })).start(h);
+    await flush();
+    expect(start).not.toHaveBeenCalled();
+    expect(h.onError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "permission_denied" }),
+    );
+  });
+
+  it("device source does not start if stopped while permission is pending", async () => {
+    const start = jest.fn();
+    let grant!: (v: boolean) => void;
+    const source = createDeviceSource(
+      deviceSpeech({ requestPermissions: () => new Promise((r) => (grant = r)), start }),
+    );
+    source.start(handlers());
+    source.stop();
+    grant(true);
+    await flush();
+    expect(start).not.toHaveBeenCalled();
   });
 
   it("web offers only fixture; native offers fixture and device", async () => {

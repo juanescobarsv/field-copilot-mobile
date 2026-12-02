@@ -7,6 +7,8 @@ export type FieldName = z.infer<typeof FieldName>;
 
 export const MAX_SEGMENT_CHARS = 4_000;
 const segmentText = z.string().min(1).max(MAX_SEGMENT_CHARS);
+export const MAX_EVIDENCE_CHARS = 1_000;
+export const MAX_ERROR_MESSAGE_CHARS = 300;
 
 export const ClientFrame = z.discriminatedUnion("type", [
   z.object({ type: z.literal("start") }),
@@ -19,7 +21,7 @@ export type ClientFrame = z.infer<typeof ClientFrame>;
 const fieldMeta = {
   type: z.literal("field"),
   confidence: z.number().min(0).max(1),
-  evidence: z.string(),
+  evidence: z.string().max(MAX_EVIDENCE_CHARS),
 };
 
 export const FieldFrame = z.discriminatedUnion("name", [
@@ -48,7 +50,7 @@ export const ERROR_FRAME_CODES = [
 export const ErrorFrame = z.object({
   type: z.literal("error"),
   code: z.enum(ERROR_FRAME_CODES),
-  message: z.string(),
+  message: z.string().max(MAX_ERROR_MESSAGE_CHARS),
 });
 export type ErrorFrame = z.infer<typeof ErrorFrame>;
 

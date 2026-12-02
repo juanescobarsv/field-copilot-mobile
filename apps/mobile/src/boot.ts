@@ -1,10 +1,9 @@
 import NetInfo from "@react-native-community/netinfo";
 import { AppState, Platform } from "react-native";
 import { systemClock } from "@field/shared";
+import { resolveApiBase, type ApiEnv } from "./extraction/config";
 import { createAppModel, type AppModel } from "./app-model";
 import { startSync } from "./sync/start-sync";
-
-const DEFAULT_NATIVE_API = "http://localhost:8787";
 
 function newId(): string {
   const c = globalThis.crypto;
@@ -16,12 +15,17 @@ function newId(): string {
   ).join("-");
 }
 
+export const apiEnv = (): ApiEnv => ({
+  apiUrl: process.env.EXPO_PUBLIC_API_URL,
+  platform: Platform.OS,
+  dev: __DEV__,
+});
+
 export async function bootApp(): Promise<{ model: AppModel; stop(): void }> {
   const { openExpoDb } = await import("./db/expo-db");
   const db = await openExpoDb("field.db");
   const model = createAppModel({ db, clock: systemClock, newId });
-  const baseUrl =
-    process.env.EXPO_PUBLIC_API_URL ?? (Platform.OS === "web" ? "" : DEFAULT_NATIVE_API);
+  const baseUrl = resolveApiBase(apiEnv());
   const sync = startSync({
     store: model.syncStore,
     baseUrl,

@@ -31,7 +31,13 @@ function toError(e: unknown): Error {
   return e instanceof Error ? e : new Error(String(e));
 }
 
+export const MAX_FRAME_LINE_CHARS = 64 * 1024;
+
 function deliver(line: string, events: ExtractionEvents): void {
+  if (line.length > MAX_FRAME_LINE_CHARS) {
+    events.onError(new Error("extraction frame too long"));
+    return;
+  }
   if (line.trim() === "") return;
   try {
     events.onFrame(parseServerFrame(line));
@@ -74,7 +80,7 @@ function connectNdjson(
       const res = await doFetch(config.url, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ fixtureId: config.fixtureId }),
+        body: JSON.stringify({ fixture: config.fixtureId }),
         signal: abort.signal,
       });
       if (!res.ok || !res.body) throw new Error(`extraction stream failed: ${res.status}`);
@@ -85,6 +91,10 @@ function connectNdjson(
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
+        if (buffer.length > MAX_FRAME_LINE_CHARS && !buffer.includes("\n")) {
+          await reader.cancel();
+          throw new Error("extraction frame too long");
+        }
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
         for (const line of lines) deliver(line, events);

@@ -1,18 +1,17 @@
-import { Button, Panel, Screen, StatusPill } from "../../components";
-import { useTheme } from "../../theme";
+import { apiEnv } from "../../boot";
+import { CaptureScreen, type CaptureDeps } from "../../capture/CaptureScreen";
+import { connectExtraction } from "../../extraction/connect";
+
+const deps: CaptureDeps = {
+  connect: connectExtraction,
+  timers: {
+    setTimeout: (fn, ms) => setTimeout(fn, ms),
+    clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+  },
+  env: apiEnv(),
+  loadSpeech: async () => (await import("../../extraction/device-speech")).expoSpeech,
+};
 
 export default function Capture() {
-  const { name, setMode } = useTheme();
-  return (
-    <Screen>
-      <Panel title="Capture">
-        <StatusPill status="warning" label="Not built yet" />
-      </Panel>
-      <Button
-        label={`Theme: ${name}. Switch`}
-        variant="secondary"
-        onPress={() => setMode(name === "dark" ? "light" : "dark")}
-      />
-    </Screen>
-  );
+  return <CaptureScreen deps={deps} />;
 }

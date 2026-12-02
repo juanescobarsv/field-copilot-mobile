@@ -21,6 +21,8 @@ export const expoSpeech: SpeechModule = {
       Platform.Version,
       ExpoSpeechRecognitionModule.supportsOnDeviceRecognition(),
     ),
+  requestPermissions: async () =>
+    (await ExpoSpeechRecognitionModule.requestPermissionsAsync()).granted,
   stop: () => ExpoSpeechRecognitionModule.stop(),
   onResult: (listener) =>
     ExpoSpeechRecognitionModule.addListener("result", (e) => {

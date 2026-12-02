@@ -15,3 +15,6 @@ timestamp	phase	decision	why	evidence	result
 2026-12-02T10:00:00Z	T13	connectExtraction for ws and http-ndjson; edit lock in pure reducer; device source behind injected SpeechModule	one frame contract; testable without native module	docs/decisions/t13.md	ok
 2026-12-02T03:00:00Z	T12	key-term labels; replay gate vs committed baseline, no tolerance	paraphrase-tolerant; replay is deterministic	docs/decisions/t12.md	ok
 2026-12-02T03:00:00Z	T12	prompt extract-v2 on Haiku; Sonnet not adopted	dev exact 30/40 to 36/40; Sonnet 38/40 CIs overlap	docs/evals.md	ok
+2026-12-02T12:00:00Z	T14	capture targets an existing record; accept writes one mutation per changed field	store and sync reject unknown work orders	docs/decisions/t14.md	ok
+2026-12-02T12:00:00Z	T14	demo fixtures in shared, replayed from T12 recordings (d01, d02)	no live call; replay key exists	docs/decisions/t14.md	ok
+2026-12-02T12:00:00Z	T14	client posts {fixture}, not {fixtureId}; frame caps; https outside dev	T13 review must-fix; contract bug with T10	docs/decisions/t14.md	ok

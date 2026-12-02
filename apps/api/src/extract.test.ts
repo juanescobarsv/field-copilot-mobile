@@ -1,18 +1,28 @@
 import { Writable } from "node:stream";
 import type { LlmProvider } from "@field/ai";
 import { createFakeProvider } from "@field/ai/testing";
-import { fixedClock, ServerFrame } from "@field/shared";
+import { fixedClock, ServerFrame, type TranscriptFixture } from "@field/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp, MAX_WS_PAYLOAD_BYTES } from "./app.js";
 import { parseBudgetLimits } from "./budget.js";
 import { migrate } from "./db/migrate.js";
 import { MAX_LIVE_CALLS_PER_CONNECTION, MAX_STREAM_BODY_BYTES } from "./extract.js";
 import { createTestDb, type TestDb } from "./test-db.js";
-import { TRANSCRIPT_FIXTURES } from "./transcripts.js";
 
 const T = 20_000;
 const START = 1_700_000_000_000;
-const SEGMENTS = TRANSCRIPT_FIXTURES["pump-filter"].segments;
+const SEGMENTS = [
+  "Replace the filter on pump four.",
+  "It is in progress.",
+  "Gasket was cracked.",
+  "All done now.",
+];
+const PUMP_FIXTURE: TranscriptFixture = {
+  id: "pump-filter",
+  title: "Pump filter",
+  label: "Transcript fixture",
+  segments: SEGMENTS.map((text, i) => ({ atMs: i * 100, text, final: true })),
+};
 
 const title = { value: "Replace filter", confidence: 0.9, evidence: "Replace the filter" };
 const inProgress = { value: "in_progress", confidence: 0.8, evidence: "in progress" };
@@ -77,6 +87,7 @@ describe("extraction streaming routes (real Postgres, real sockets)", () => {
       clock: fixedClock(START),
       provider,
       limits: limits(calls),
+      transcriptFixtures: [PUMP_FIXTURE],
       ...(wsIdleMs ? { wsIdleMs } : {}),
       ...(logStream ? { logStream } : {}),
     });

@@ -1,4 +1,5 @@
 export { Button } from "./Button";
+export { ConfidenceMeter } from "./ConfidenceMeter";
 export { Panel } from "./Panel";
 export { Row } from "./Row";
 export { Screen } from "./Screen";

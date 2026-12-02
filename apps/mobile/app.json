@@ -26,6 +26,13 @@
     "plugins": [
       "expo-router",
       [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Field Copilot uses the microphone to dictate work order updates on this device.",
+          "speechRecognitionPermission": "Field Copilot uses on-device speech recognition to turn your dictation into text. Audio stays on the device."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#208AEF",
