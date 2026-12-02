@@ -130,11 +130,17 @@ export async function startStack(): Promise<Stack> {
   };
 
   try {
-    const env = { ...process.env, DATABASE_URL: databaseUrl, LOG_LEVEL: "silent" };
+    const env = {
+      ...process.env,
+      DATABASE_URL: databaseUrl,
+      LOG_LEVEL: "silent",
+      DEMO_MODE: "true",
+      AI_PROVIDER: "replay",
+    };
     run(["--filter", "@field/api", "db:migrate"], env);
     run(["--filter", "@field/api", "db:seed"], env);
     const apiPort = await freePort();
-    api = spawn(process.execPath, ["--import", "tsx", "src/server.ts"], {
+    api = spawn(process.execPath, ["--import", "tsx", "src/demo-server.ts"], {
       cwd: apiDir,
       env: { ...env, API_PORT: String(apiPort) },
       stdio: "inherit",

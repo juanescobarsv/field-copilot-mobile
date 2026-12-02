@@ -22,3 +22,4 @@ timestamp	phase	decision	why	evidence	result
 2026-12-03T12:00:00Z	T15	Pending outranks Conflict; Conflict only if local lost and unseen	T11 review follow-up	docs/decisions/t15.md	ok
 2026-12-03T12:00:00Z	T15	conflict_log stores both values, indexed lookups	Sync log must name both values	docs/decisions/t15.md	ok
 2026-12-02T12:00:00Z	T17	measure-app.ts reports axe rule ids; native cold start unmeasured	no simulator run	docs/metrics.md	ok
+2026-12-04T12:00:00Z	T18	Serverless handler wraps Fastify; DEMO_MODE forces replay; e2e uses same handler	Deployed demo must not reach live providers and must run the function path in CI	docs/decisions/t18.md	ok

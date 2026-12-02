@@ -1,5 +1,24 @@
 {
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm --filter @field/mobile... build",
-  "outputDirectory": "apps/mobile/dist"
+  "buildCommand": "pnpm turbo run build --filter=@field/mobile... --filter=@field/api...",
+  "outputDirectory": "apps/mobile/dist",
+  "functions": {
+    "api/index.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "{apps/api/dist/**,apps/api/migrations/**,packages/ai/evals/fixtures/extract.json}"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/index.mjs" },
+    { "source": "/health", "destination": "/api/index.mjs" }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
+        { "key": "Cross-Origin-Embedder-Policy", "value": "require-corp" }
+      ]
+    }
+  ]
 }
