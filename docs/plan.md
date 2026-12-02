@@ -228,3 +228,6 @@ Acceptance:
 - Market notes: background sync is limited to reconnect and app foreground (P-11); deep linking was added to T11.
 - Metrics coverage: latency (T17), extraction scores with held-out CIs (T12), exactly-once (T09), cold start and bundle size (T17), accessibility (T06, T11, T14, T15). Native cold start and Maestro may stay unmeasured. The docs must say so.
 - Waves: T17 moved to wave 6 because its inputs are ready there.
+
+## Carry-over from T04 review (do in T07)
+- packages/ai: cap structured.ts extractFirstJsonObject input (~64 kB); createClaudeCliProvider default env must use buildChildEnv(process.env); add vi.stubEnv("CI","true") test; delete DENIED_ENV, isLlmError, FakeProvider.remaining(), maxOutputBytes; wrap transcript as untrusted text and add an injection eval case; enforce DAILY_BUDGET_USD before any route uses the api provider (T08).
