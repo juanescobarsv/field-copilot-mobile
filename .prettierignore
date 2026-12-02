@@ -1,0 +1,5 @@
+dist
+.expo
+coverage
+pnpm-lock.yaml
+.claude

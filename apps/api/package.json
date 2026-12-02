@@ -1,0 +1,31 @@
+{
+  "name": "@field/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@fastify/websocket": "^11.3.7",
+    "@field/shared": "workspace:*",
+    "fastify": "^5.12.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10",
+    "@types/node": "^22",
+    "@types/ws": "latest",
+    "@vitest/coverage-v8": "latest",
+    "eslint": "^10",
+    "tsx": "latest",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8",
+    "vitest": "latest"
+  }
+}

@@ -1,0 +1,2 @@
+timestamp	phase	decision	why	evidence	result
+2026-12-02T00:39:04Z	scaffold	monorepo Expo+Fastify+shared	PRD scope, simplicity rule	docs/decisions/00-scaffold.md	ok

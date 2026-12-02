@@ -1,0 +1,44 @@
+{
+  "name": "field-copilot-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline-first Expo (React Native) app that turns dictated field updates into structured work-order records, with a WebSocket extraction backend and deterministic field-level sync conflict resolution.",
+  "keywords": [
+    "expo",
+    "react-native",
+    "offline-first",
+    "sync-conflict-resolution",
+    "hybrid-logical-clock",
+    "structured-outputs",
+    "websocket",
+    "typescript",
+    "zod",
+    "fastify",
+    "postgres",
+    "playwright",
+    "maestro"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/juanescobarSV/field-copilot-mobile.git"
+  },
+  "author": "Juan Escobar (https://github.com/juanescobarSV)",
+  "license": "MIT",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write ."
+  },
+  "devDependencies": {
+    "prettier": "^3.10.1",
+    "turbo": "latest"
+  }
+}

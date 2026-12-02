@@ -1,0 +1,18 @@
+# Local Postgres for development and integration tests (host port 5435; other projects own 5432 to 5434).
+name: field-copilot-mobile
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: field
+      POSTGRES_PASSWORD: field
+      POSTGRES_DB: field
+    ports: ["${FIELD_DB_PORT:-5435}:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U field -d field"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes: [pgdata:/var/lib/postgresql/data]
+volumes:
+  pgdata:
