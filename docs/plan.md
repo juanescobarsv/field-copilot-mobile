@@ -231,3 +231,4 @@ Acceptance:
 
 ## Carry-over from T04 review (do in T07)
 - packages/ai: cap structured.ts extractFirstJsonObject input (~64 kB); createClaudeCliProvider default env must use buildChildEnv(process.env); add vi.stubEnv("CI","true") test; delete DENIED_ENV, isLlmError, FakeProvider.remaining(), maxOutputBytes; wrap transcript as untrusted text and add an injection eval case; enforce DAILY_BUDGET_USD before any route uses the api provider (T08).
+- Remove apps/mobile/src/app/spike-db.tsx (T03 spike route) in T06/T15 before T18; add COOP/COEP headers to vercel.json in T18.
