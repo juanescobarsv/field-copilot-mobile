@@ -197,6 +197,9 @@ importers:
       '@fastify/websocket':
         specifier: ^11.3.7
         version: 11.3.7
+      '@field/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@field/shared':
         specifier: workspace:*
         version: link:../../packages/shared

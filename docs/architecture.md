@@ -65,7 +65,7 @@ Scalar field: the higher HLC wins (last writer wins). List field: each element i
 
 ## Provider and budget
 
-`AI_PROVIDER` (Zod-validated env) selects `replay` (recorded responses keyed by prompt version and transcript prefix), `claude-cli` (local subscription) or `api` (contract-tested only). The budget guard reserves a daily call slot in Postgres before every live call, per bucket (`app`, `eval`), and refuses with a typed error. Replay never touches the budget. The transcript is untrusted: it is wrapped in delimiters, never concatenated into instructions, and any `evidence` that is not a substring of the transcript caps that field's confidence.
+`AI_PROVIDER` (Zod-validated env) selects `replay` (recorded responses keyed by prompt version and transcript prefix), `claude-cli` (local subscription) or `api` (contract-tested only). The budget guard reserves a daily call slot in Postgres before every live call, per bucket (`extract`, `judge`), and refuses with a typed error. Replay never touches the budget. The transcript is untrusted: it is wrapped in delimiters, never concatenated into instructions, and any `evidence` that is not a substring of the transcript caps that field's confidence.
 
 ## Deployment (P-5, P-6)
 

@@ -17,10 +17,15 @@ export async function createTestDb(): Promise<TestDb> {
   target.pathname = `/${name}`;
   const url = target.toString();
   const pool = new pg.Pool({ connectionString: url });
+  let dropping = false;
+  pool.on("error", (err) => {
+    if (!dropping) throw err;
+  });
   return {
     url,
     pool,
     async drop() {
+      dropping = true;
       await pool.end();
       await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
       await admin.end();

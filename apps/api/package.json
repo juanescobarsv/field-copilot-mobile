@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@fastify/websocket": "^11.3.7",
+    "@field/ai": "workspace:*",
     "@field/shared": "workspace:*",
     "fastify": "^5.12.8",
     "pg": "^8.23.1",
