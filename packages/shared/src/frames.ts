@@ -37,7 +37,13 @@ export const DoneFrame = z.object({
 });
 export type DoneFrame = z.infer<typeof DoneFrame>;
 
-export const ERROR_FRAME_CODES = ["invalid_frame", "session_closed", "extraction_failed"] as const;
+export const ERROR_FRAME_CODES = [
+  "invalid_frame",
+  "session_closed",
+  "extraction_failed",
+  "limit_exceeded",
+  "budget_exhausted",
+] as const;
 
 export const ErrorFrame = z.object({
   type: z.literal("error"),

@@ -3,18 +3,35 @@ import type { Writable } from "node:stream";
 import websocket from "@fastify/websocket";
 import Fastify from "fastify";
 import pg from "pg";
+import { bundledFixtures, createProvider, type LlmProvider } from "@field/ai";
 import { systemClock, type Clock } from "@field/shared";
+import { parseBudgetLimits, type BudgetLimits } from "./budget.js";
 import type { Env } from "./env.js";
 import { errorHandler } from "./errors.js";
+import { extractRoutes } from "./extract.js";
 import { syncRoutes } from "./sync.js";
+
+export const MAX_WS_PAYLOAD_BYTES = 16 * 1024;
+
+export const WS_IDLE_MS = 60_000;
 
 export type AppOptions = {
   env: Pick<Env, "DATABASE_URL" | "LOG_LEVEL">;
   logStream?: Writable;
   clock?: Clock;
+  provider?: LlmProvider;
+  limits?: BudgetLimits;
+  wsIdleMs?: number;
 };
 
-export async function buildApp({ env, logStream, clock = systemClock }: AppOptions) {
+export async function buildApp({
+  env,
+  logStream,
+  clock = systemClock,
+  provider = createProvider("replay", { fixtures: bundledFixtures }),
+  limits = parseBudgetLimits({}),
+  wsIdleMs = WS_IDLE_MS,
+}: AppOptions) {
   const app = Fastify({
     logger: { level: env.LOG_LEVEL, ...(logStream ? { stream: logStream } : {}) },
     genReqId: () => randomUUID(),
@@ -26,7 +43,7 @@ export async function buildApp({ env, logStream, clock = systemClock }: AppOptio
     await pool.end();
   });
   app.setErrorHandler(errorHandler);
-  await app.register(websocket);
+  await app.register(websocket, { options: { maxPayload: MAX_WS_PAYLOAD_BYTES } });
 
   app.get("/health", async (req, reply) => {
     try {
@@ -38,6 +55,7 @@ export async function buildApp({ env, logStream, clock = systemClock }: AppOptio
     }
   });
   await app.register(syncRoutes, { clock });
+  await app.register(extractRoutes, { clock, provider, limits, wsIdleMs });
   return app;
 }
 

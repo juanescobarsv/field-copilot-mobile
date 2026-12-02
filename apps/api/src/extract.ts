@@ -1,0 +1,90 @@
+import { createExtractionSession, type LlmProvider } from "@field/ai";
+import type { ClientFrame, Clock, ServerFrame } from "@field/shared";
+import type { FastifyBaseLogger, FastifyInstance } from "fastify";
+import { z } from "zod";
+import { createBudget, guardProvider, type BudgetLimits } from "./budget.js";
+import { AppError } from "./errors.js";
+import { findTranscriptFixture } from "./transcripts.js";
+
+export const MAX_LIVE_CALLS_PER_CONNECTION = 20;
+
+export type ExtractRoutesOptions = {
+  clock: Clock;
+  provider: LlmProvider;
+  limits: BudgetLimits;
+  wsIdleMs: number;
+};
+
+export const MAX_STREAM_BODY_BYTES = 1024;
+
+const StreamBody = z.object({ fixture: z.string().min(1).max(64) });
+
+export async function extractRoutes(app: FastifyInstance, opts: ExtractRoutesOptions) {
+  const budget = createBudget(app.db, opts.clock, opts.limits);
+
+  function openSession(log: FastifyBaseLogger, send: (frame: ServerFrame) => void) {
+    return createExtractionSession({
+      provider: guardProvider(opts.provider, budget, { maxCalls: MAX_LIVE_CALLS_PER_CONNECTION }),
+      now: () => opts.clock.now(),
+      onError: (err) => log.warn({ err }, "extract.provider_error"),
+      send(frame) {
+        if (frame.type === "done") {
+          log.info(
+            {
+              provider: opts.provider.name,
+              calls: frame.calls,
+              repairs: frame.repairs,
+              latencyMs: frame.latencyMs,
+            },
+            "extract.done",
+          );
+        }
+        send(frame);
+      },
+    });
+  }
+
+  app.get("/ws/extract", { websocket: true }, (socket, req) => {
+    const session = openSession(req.log, (frame) => {
+      if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(frame));
+    });
+    const idle = () => setTimeout(() => socket.close(1001, "idle"), opts.wsIdleMs);
+    let idleTimer = idle();
+    socket.on("message", (data: Buffer) => {
+      clearTimeout(idleTimer);
+      idleTimer = idle();
+      let raw: unknown;
+      try {
+        raw = JSON.parse(data.toString());
+      } catch {
+        raw = null;
+      }
+      void session.handle(raw);
+    });
+    socket.on("close", () => {
+      clearTimeout(idleTimer);
+      session.close();
+    });
+  });
+
+  app.post("/api/extract/stream", { bodyLimit: MAX_STREAM_BODY_BYTES }, async (req, reply) => {
+    const { fixture: id } = StreamBody.parse(req.body);
+    const fixture = findTranscriptFixture(id);
+    if (!fixture) throw new AppError(404, "fixture_not_found", "Unknown transcript fixture.");
+
+    reply.hijack();
+    const res = reply.raw;
+    res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
+    const session = openSession(req.log, (frame) => {
+      if (!res.writableEnded) res.write(`${JSON.stringify(frame)}\n`);
+    });
+    res.on("close", () => session.close());
+    const frames: ClientFrame[] = [
+      { type: "start" },
+      ...fixture.segments.map((text): ClientFrame => ({ type: "final", text })),
+      { type: "end" },
+    ];
+    for (const frame of frames) await session.handle(frame);
+    res.end();
+  });
+}

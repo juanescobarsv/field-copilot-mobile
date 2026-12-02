@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createExtractionSession } from "./session.js";
 import { LlmError } from "./errors.js";
 import { createFakeProvider } from "./testing.js";
+import type { LlmProvider } from "./types.js";
 
 const SEGMENTS = [
   "Replace the filter on pump four.",
@@ -86,8 +87,9 @@ describe("extraction session", () => {
     const { frames, session } = setup([new LlmError("cli_timeout", "slow"), reply({ title })]);
     await session.handle({ type: "final", text: SEGMENTS[0] ?? "" });
     expect(frames).toEqual([
-      { type: "error", code: "extraction_failed", message: expect.stringContaining("cli_timeout") },
+      { type: "error", code: "extraction_failed", message: "Extraction failed." },
     ]);
+    expect(JSON.stringify(frames)).not.toContain("cli_timeout");
     await session.handle({ type: "final", text: SEGMENTS[1] ?? "" });
     expect(frames.some((f) => f.type === "field")).toBe(true);
   });
@@ -102,4 +104,157 @@ describe("extraction session", () => {
     await session.handle({ type: "final", text: SEGMENTS[1] ?? "" });
     expect(frames.at(-1)).toMatchObject({ type: "field", name: "title" });
   });
+
+  it("serializes handle calls so frames apply in arrival order", async () => {
+    const releases: (() => void)[] = [];
+    const frames: ServerFrame[] = [];
+    const seen: string[] = [];
+    const provider: LlmProvider = {
+      name: "fake",
+      async complete(req) {
+        seen.push(req.replay.input);
+        await new Promise<void>((r) => releases.push(r));
+        return {
+          text: reply({ title }),
+          usage: { inputTokens: 0, outputTokens: 0 },
+          model: "m",
+          provider: "fake",
+          latencyMs: 0,
+        };
+      },
+    };
+    const session = createExtractionSession({
+      provider,
+      send: (f) => frames.push(f),
+      now: () => 0,
+    });
+    const a = session.handle({ type: "final", text: "first segment" });
+    await tick();
+    const b = session.handle({ type: "final", text: "second segment" });
+    const c = session.handle({ type: "end" });
+    await tick();
+    expect(seen).toEqual(["first segment"]);
+    releases.shift()?.();
+    await tick();
+    expect(seen).toEqual(["first segment", "first segment second segment"]);
+    expect(frames.some((f) => f.type === "done")).toBe(false);
+    releases.shift()?.();
+    await Promise.all([a, b, c]);
+    expect(frames.at(-1)?.type).toBe("done");
+    expect(frames.filter((f) => f.type === "done")).toHaveLength(1);
+  });
+
+  it("rejects frames beyond the pending cap and the segment and size caps", async () => {
+    const gate = new Promise<void>(() => undefined);
+    const stuck: LlmProvider = { name: "fake", complete: () => gate.then(() => never()) };
+    const frames: ServerFrame[] = [];
+    const s1 = createExtractionSession({
+      provider: stuck,
+      send: (f) => frames.push(f),
+      now: () => 0,
+      limits: { maxPending: 2 },
+    });
+    void s1.handle({ type: "final", text: "one" });
+    void s1.handle({ type: "final", text: "two" });
+    await s1.handle({ type: "final", text: "three" });
+    expect(frames).toEqual([expect.objectContaining({ type: "error", code: "limit_exceeded" })]);
+
+    const f2: ServerFrame[] = [];
+    const capped = createExtractionSession({
+      provider: createFakeProvider([reply({ title }), reply({ title })]),
+      send: (f) => f2.push(f),
+      now: () => 0,
+      limits: { maxSegments: 2, maxTotalChars: 12 },
+    });
+    await capped.handle({ type: "final", text: "aaaa" });
+    await capped.handle({ type: "final", text: "bbbb" });
+    expect(f2.some((f) => f.type === "error")).toBe(false);
+    await capped.handle({ type: "final", text: "cccc" });
+    expect(f2.at(-1)).toMatchObject({ code: "limit_exceeded" });
+    const sized = createExtractionSession({
+      provider: createFakeProvider([reply({ title })]),
+      send: (f) => f2.push(f),
+      now: () => 0,
+      limits: { maxTotalChars: 6 },
+    });
+    await sized.handle({ type: "final", text: "aaaa" });
+    await sized.handle({ type: "final", text: "bbb" });
+    expect(f2.at(-1)).toMatchObject({ code: "limit_exceeded" });
+  });
+
+  it("close aborts the in-flight provider call and sends nothing afterwards", async () => {
+    let observed: AbortSignal | undefined;
+    const provider: LlmProvider = {
+      name: "fake",
+      complete(_req, signal) {
+        observed = signal;
+        return new Promise((_res, rej) => {
+          signal?.addEventListener("abort", () => rej(new Error("aborted")));
+        });
+      },
+    };
+    const frames: ServerFrame[] = [];
+    const session = createExtractionSession({
+      provider,
+      send: (f) => frames.push(f),
+      now: () => 0,
+    });
+    const pending = session.handle({ type: "final", text: "hello there" });
+    await tick();
+    expect(observed?.aborted).toBe(false);
+    session.close();
+    await pending;
+    expect(observed?.aborted).toBe(true);
+    expect(frames).toEqual([]);
+  });
+
+  it("maps budget_exhausted to its own frame code", async () => {
+    const err = Object.assign(new Error("raw internal detail"), { code: "budget_exhausted" });
+    const provider: LlmProvider = { name: "fake", complete: () => Promise.reject(err) };
+    const frames: ServerFrame[] = [];
+    const session = createExtractionSession({
+      provider,
+      send: (f) => frames.push(f),
+      now: () => 0,
+    });
+    await session.handle({ type: "final", text: "hello there" });
+    expect(frames).toEqual([expect.objectContaining({ type: "error", code: "budget_exhausted" })]);
+    expect(JSON.stringify(frames)).not.toContain("raw internal detail");
+  });
 });
+
+it("coalesces queued boundaries: four finals queued behind a slow call make two calls", async () => {
+  const releases: (() => void)[] = [];
+  const seen: string[] = [];
+  const provider: LlmProvider = {
+    name: "fake",
+    async complete(req) {
+      seen.push(req.replay.input);
+      await new Promise<void>((r) => releases.push(r));
+      return {
+        text: reply({ title }),
+        usage: { inputTokens: 0, outputTokens: 0 },
+        model: "m",
+        provider: "fake",
+        latencyMs: 0,
+      };
+    },
+  };
+  const session = createExtractionSession({ provider, send: () => undefined, now: () => 0 });
+  const first = session.handle({ type: "final", text: "a1" });
+  await tick();
+  const all = [first, ...["b2", "c3", "d4"].map((text) => session.handle({ type: "final", text }))];
+  releases.shift()?.();
+  await tick();
+  releases.shift()?.();
+  await Promise.all(all);
+  expect(seen).toEqual(["a1", "a1 b2 c3 d4"]);
+});
+
+function tick() {
+  return new Promise((r) => setTimeout(r, 20));
+}
+
+function never(): never {
+  throw new Error("unreachable");
+}

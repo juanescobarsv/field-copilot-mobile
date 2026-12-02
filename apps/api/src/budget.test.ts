@@ -103,14 +103,94 @@ describe("budget guard (real Postgres, owner role)", () => {
   );
 
   it(
-    "refuses when the spend cap would be exceeded and settle refunds the difference",
+    "treats the USD cap as soft: the call that crosses it is admitted, the next is refused",
     async () => {
       const b = createBudget(db.pool, fixedClock(START + 10 * DAY), limits(100, 1000));
       const first = await b.reserve("judge", 600);
-      if (!first) throw new Error("first reserve refused");
-      expect(await b.reserve("judge", 600)).toBeNull();
-      await b.settle(first, 100);
       expect(await b.reserve("judge", 600)).not.toBeNull();
+      expect(await b.reserve("judge", 600)).toBeNull();
+      if (!first) throw new Error("first reserve refused");
+      await b.settle(first, 0);
+      expect(await b.reserve("judge", 600)).not.toBeNull();
+    },
+    T,
+  );
+
+  it(
+    "the calls cap stays hard whatever the spend",
+    async () => {
+      const b = createBudget(db.pool, fixedClock(START + 11 * DAY), limits(2, 1_000_000_000));
+      expect(await b.reserve("extract", 1)).not.toBeNull();
+      expect(await b.reserve("extract", 1)).not.toBeNull();
+      expect(await b.reserve("extract", 1)).toBeNull();
+    },
+    T,
+  );
+
+  it(
+    "rejects negative or non-finite estimates and unknown buckets",
+    async () => {
+      const b = createBudget(db.pool, fixedClock(START + 12 * DAY), limits(5));
+      await expect(b.reserve("extract", -1)).rejects.toThrow(RangeError);
+      await expect(b.reserve("extract", Number.NaN)).rejects.toThrow(RangeError);
+      await expect(b.reserve("bogus" as never, 1)).rejects.toThrow(/bucket/);
+      const r = await b.reserve("extract", 5);
+      if (!r) throw new Error("reserve refused");
+      await expect(b.settle(r, -10)).rejects.toThrow(RangeError);
+      expect(await b.reserve("extract", 1)).not.toBeNull();
+    },
+    T,
+  );
+
+  it(
+    "a failed or aborted live call refunds spend but keeps its call count",
+    async () => {
+      const b = createBudget(db.pool, fixedClock(START + 13 * DAY), limits(1));
+      const failing: LlmProvider = {
+        name: "api",
+        complete: () => Promise.reject(new Error("boom")),
+      };
+      await expect(guardProvider(failing, b).complete(req)).rejects.toThrow("boom");
+      const ok: LlmProvider = { ...createFakeProvider(["{}"]), name: "api" };
+      await expect(guardProvider(ok, b).complete(req)).rejects.toMatchObject({
+        code: "budget_exhausted",
+      });
+      const { rows } = await db.pool.query(
+        "SELECT calls, spent_micros::int AS spent FROM daily_budget WHERE day = $1 AND bucket = 'extract'",
+        [new Date(START + 13 * DAY).toISOString().slice(0, 10)],
+      );
+      expect(rows).toEqual([{ calls: 1, spent: 0 }]);
+    },
+    T,
+  );
+
+  it(
+    "missing usage settles at the estimate instead of refunding it",
+    async () => {
+      const day = START + 14 * DAY;
+      const b = createBudget(db.pool, fixedClock(day), limits(5));
+      const live: LlmProvider = { ...createFakeProvider(["{}"]), name: "claude-cli" };
+      await guardProvider(live, b).complete(req);
+      const { rows } = await db.pool.query<{ spent: number }>(
+        "SELECT spent_micros::int AS spent FROM daily_budget WHERE day = $1 AND bucket = 'extract'",
+        [new Date(day).toISOString().slice(0, 10)],
+      );
+      expect(rows[0]?.spent).toBeGreaterThan(0);
+    },
+    T,
+  );
+
+  it(
+    "a per-connection guard stops one client before the shared budget",
+    async () => {
+      const b = createBudget(db.pool, fixedClock(START + 15 * DAY), limits(100));
+      const live: LlmProvider = { ...createFakeProvider(["{}", "{}", "{}"]), name: "api" };
+      const g = guardProvider(live, b, { maxCalls: 2 });
+      await g.complete(req);
+      await g.complete(req);
+      await expect(g.complete(req)).rejects.toMatchObject({ code: "budget_exhausted" });
+      const other = guardProvider(live, b, { maxCalls: 2 });
+      await expect(other.complete(req)).resolves.toBeDefined();
     },
     T,
   );

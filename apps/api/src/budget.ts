@@ -1,4 +1,4 @@
-import type { Feature, LlmProvider, LlmRequest, ModelTier } from "@field/ai";
+import type { Feature, LlmProvider, LlmRequest, LlmResponse, ModelTier } from "@field/ai";
 import type { Clock } from "@field/shared";
 import type { Pool } from "pg";
 import { z } from "zod";
@@ -42,29 +42,48 @@ export type Reservation = { day: string; bucket: BudgetBucket; estimateMicros: n
 export type Budget = {
   reserve(bucket: BudgetBucket, estimateMicros: number): Promise<Reservation | null>;
   settle(reservation: Reservation, actualMicros: number): Promise<void>;
+  release(reservation: Reservation): Promise<void>;
 };
+
+function assertMicros(value: number, what: string): void {
+  if (!Number.isFinite(value) || value < 0) {
+    throw new RangeError(`${what} must be a finite non-negative number, got ${value}`);
+  }
+}
 
 export function createBudget(pool: Pool, clock: Clock, limits: BudgetLimits): Budget {
   const day = () => new Date(clock.now()).toISOString().slice(0, 10);
   return {
     async reserve(bucket, estimateMicros) {
+      if (!BUDGET_BUCKETS.includes(bucket))
+        throw new RangeError(`Unknown budget bucket: ${bucket}`);
+      assertMicros(estimateMicros, "estimate");
       const limit = limits[bucket];
-      if (limit.calls < 1 || estimateMicros > limit.micros) return null;
+      if (limit.calls < 1 || limit.micros < 1) return null;
       const reservedDay = day();
       const { rowCount } = await pool.query(
         `INSERT INTO daily_budget (day, bucket, spent_micros, calls) VALUES ($1, $2, $3, 1)
          ON CONFLICT (day, bucket) DO UPDATE
            SET calls = daily_budget.calls + 1, spent_micros = daily_budget.spent_micros + $3
-           WHERE daily_budget.calls < $4 AND daily_budget.spent_micros + $3 <= $5`,
+           WHERE daily_budget.calls < $4 AND daily_budget.spent_micros < $5`,
         [reservedDay, bucket, estimateMicros, limit.calls, limit.micros],
       );
       return rowCount === 1 ? { day: reservedDay, bucket, estimateMicros } : null;
     },
     async settle({ day: reservedDay, bucket, estimateMicros }, actualMicros) {
+      assertMicros(actualMicros, "actual cost");
       await pool.query(
         `UPDATE daily_budget SET spent_micros = GREATEST(0, spent_micros + $3)
          WHERE day = $1 AND bucket = $2`,
         [reservedDay, bucket, actualMicros - estimateMicros],
+      );
+    },
+    async release({ day: reservedDay, bucket, estimateMicros }) {
+      await pool.query(
+        `UPDATE daily_budget
+         SET spent_micros = GREATEST(0, spent_micros - $3)
+         WHERE day = $1 AND bucket = $2`,
+        [reservedDay, bucket, estimateMicros],
       );
     },
   };
@@ -80,19 +99,39 @@ function estimateMicros(req: LlmRequest): number {
   return costMicros(req.tier, Math.ceil(chars / 4), req.maxOutputTokens);
 }
 
-export function guardProvider(provider: LlmProvider, budget: Budget): LlmProvider {
+export function guardProvider(
+  provider: LlmProvider,
+  budget: Budget,
+  options: { maxCalls?: number } = {},
+): LlmProvider {
   if (!LIVE_PROVIDERS.has(provider.name)) return provider;
+  const maxCalls = options.maxCalls ?? Infinity;
+  let used = 0;
   return {
     name: provider.name,
     async complete(req, signal) {
+      if (used >= maxCalls) {
+        throw new AppError(429, "budget_exhausted", BUDGET_EXHAUSTED_MESSAGE);
+      }
+      used++;
       const estimate = estimateMicros(req);
       const reservation = await budget.reserve(req.feature, estimate);
       if (!reservation) {
         throw new AppError(429, "budget_exhausted", BUDGET_EXHAUSTED_MESSAGE);
       }
-      const res = await provider.complete(req, signal);
+      let res: LlmResponse;
+      try {
+        res = await provider.complete(req, signal);
+      } catch (err) {
+        await budget.release(reservation);
+        throw err;
+      }
       const { inputTokens, outputTokens } = res.usage;
-      await budget.settle(reservation, costMicros(req.tier, inputTokens, outputTokens));
+      const reported = inputTokens > 0 || outputTokens > 0;
+      await budget.settle(
+        reservation,
+        reported ? costMicros(req.tier, inputTokens, outputTokens) : estimate,
+      );
       return res;
     },
   };

@@ -80,6 +80,15 @@ describe("extractFields", () => {
     expect(open).not.toBeNull();
     expect(content).toContain(`</transcript-${open?.[1]}>`);
     expect(req?.replay.input).toBe(hostile);
+    expect(req?.system).toContain(`<transcript-${open?.[1]}>`);
+    expect(req?.system).not.toContain("<transcript-ID>");
+  });
+
+  it("caps confidence when the evidence is a one-character or tiny substring", async () => {
+    const tiny = answer({ status: { value: "blocked", confidence: 0.95, evidence: "a" } });
+    const { fields } = await extractFields(TRANSCRIPT, createFakeProvider([tiny]));
+    expect(TRANSCRIPT.toLowerCase()).toContain("a");
+    expect(fields.status?.confidence).toBe(EVIDENCE_CONFIDENCE_CAP);
   });
 
   it("keeps the spoken status for a recorded injection case (replay)", async () => {
