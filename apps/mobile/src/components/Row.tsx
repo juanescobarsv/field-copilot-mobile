@@ -8,9 +8,10 @@ interface RowProps {
   value?: string;
   trailing?: ReactNode;
   onPress?: () => void;
+  testID?: string;
 }
 
-export function Row({ label, value, trailing, onPress }: RowProps) {
+export function Row({ label, value, trailing, onPress, testID }: RowProps) {
   const { colors } = useTheme();
   const content = (
     <>
@@ -34,6 +35,7 @@ export function Row({ label, value, trailing, onPress }: RowProps) {
   if (!onPress) return <View style={{ ...style, minHeight: size.row }}>{content}</View>;
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       onPress={onPress}
       style={{ ...style, minHeight: size.touch }}

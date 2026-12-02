@@ -35,6 +35,7 @@
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e --",
     "format": "prettier --check .",
+    "test:maestro": "bash scripts/maestro.sh",
     "format:fix": "prettier --write ."
   },
   "devDependencies": {

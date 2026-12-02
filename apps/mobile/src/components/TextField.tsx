@@ -7,9 +7,10 @@ interface TextFieldProps {
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
+  testID?: string;
 }
 
-export function TextField({ label, value, onChangeText, placeholder }: TextFieldProps) {
+export function TextField({ label, value, onChangeText, placeholder, testID }: TextFieldProps) {
   const { colors } = useTheme();
   return (
     <View style={{ gap: 4 }}>
@@ -17,6 +18,7 @@ export function TextField({ label, value, onChangeText, placeholder }: TextField
         {label}
       </Text>
       <TextInput
+        testID={testID}
         accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}

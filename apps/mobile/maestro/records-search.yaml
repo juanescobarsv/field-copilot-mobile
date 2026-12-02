@@ -1,0 +1,14 @@
+appId: dev.fieldcopilot.mobile
+name: Search records
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: tab-records
+- assertVisible: "Records"
+- tapOn:
+    id: records-search
+- inputText: "zzz-no-such-record"
+- assertVisible: "No records match"
+- eraseText: 40
+- assertNotVisible: "No records match"

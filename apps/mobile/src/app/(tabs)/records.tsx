@@ -48,6 +48,7 @@ export default function Records() {
       return (
         <Row
           key={o.id}
+          testID={`record-${o.id}`}
           label={o.title}
           value={`${o.site} · ${o.asset}`}
           onPress={() => router.push(`/records/${o.id}`)}
@@ -66,6 +67,7 @@ export default function Records() {
     <Screen>
       <TextField
         label="Search records"
+        testID="records-search"
         value={query}
         onChangeText={setQuery}
         placeholder="Title, site, asset or notes"

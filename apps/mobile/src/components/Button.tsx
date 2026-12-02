@@ -7,13 +7,21 @@ interface ButtonProps {
   onPress: () => void;
   variant?: "primary" | "secondary";
   disabled?: boolean;
+  testID?: string;
 }
 
-export function Button({ label, onPress, variant = "primary", disabled = false }: ButtonProps) {
+export function Button({
+  label,
+  onPress,
+  variant = "primary",
+  disabled = false,
+  testID,
+}: ButtonProps) {
   const { colors } = useTheme();
   const primary = variant === "primary";
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}

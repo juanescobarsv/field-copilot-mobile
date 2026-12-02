@@ -1,0 +1,24 @@
+appId: dev.fieldcopilot.mobile
+name: Offline capture, reconnect, sync
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: offline-switch
+- assertVisible: "● Offline"
+- tapOn:
+    id: play-condenser-fan
+- assertVisible: "Queued for extraction"
+- tapOn:
+    id: offline-switch
+- assertVisible: "○ Online"
+- assertVisible: "Done in.*"
+- scrollUntilVisible:
+    element:
+      id: accept
+- tapOn:
+    id: accept
+- assertVisible: "Saved .* to .*"
+- tapOn:
+    id: tab-sync-log
+- assertVisible: "Sync events"

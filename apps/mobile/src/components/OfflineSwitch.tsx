@@ -9,6 +9,7 @@ export function OfflineSwitch() {
   const { colors } = useTheme();
   return (
     <Pressable
+      testID="offline-switch"
       accessibilityRole="switch"
       aria-checked={offline}
       accessibilityLabel="Offline mode"

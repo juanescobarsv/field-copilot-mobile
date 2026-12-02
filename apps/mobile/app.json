@@ -8,9 +8,11 @@
     "scheme": "fieldcopilot",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "dev.fieldcopilot.mobile",
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "dev.fieldcopilot.mobile",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

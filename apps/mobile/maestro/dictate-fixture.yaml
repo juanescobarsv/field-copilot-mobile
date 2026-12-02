@@ -1,0 +1,20 @@
+appId: dev.fieldcopilot.mobile
+name: Dictate from a transcript fixture
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Transcript fixture"
+- tapOn:
+    id: play-condenser-fan
+- assertVisible: "Done in.*"
+- tapOn:
+    id: field-title
+- inputText: " (edited)"
+- assertVisible: "Edited by you"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: accept
+- tapOn:
+    id: accept
+- assertVisible: "Saved .* to .*"

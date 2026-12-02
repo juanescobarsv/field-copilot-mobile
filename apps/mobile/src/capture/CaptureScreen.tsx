@@ -151,6 +151,7 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
           {TRANSCRIPT_FIXTURES.map((f) => (
             <Row
               key={f.id}
+              testID={`play-${f.id}`}
               label={`Play ${f.title}`}
               value={f.label}
               onPress={() => (running ? undefined : play(f.id))}
@@ -203,6 +204,7 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
                 {reviewing && name !== "status" ? (
                   <TextField
                     label={FIELD_LABELS[name]}
+                    testID={`field-${name}`}
                     value={String(f.value)}
                     onChangeText={(t) => edit(name, t)}
                   />
@@ -243,7 +245,7 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
           ) : null}
           {reviewing ? (
             <View style={{ padding: 12, gap: 8 }}>
-              <Button label="Accept" onPress={accept} disabled={!target} />
+              <Button testID="accept" label="Accept" onPress={accept} disabled={!target} />
               <Button label="Discard" variant="secondary" onPress={stop} />
             </View>
           ) : null}

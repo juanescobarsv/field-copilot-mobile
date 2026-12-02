@@ -18,9 +18,15 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontFamily: fonts.sansMedium },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "Capture" }} />
-      <Tabs.Screen name="records" options={{ title: "Records" }} />
-      <Tabs.Screen name="sync-log" options={{ title: "Sync log" }} />
+      <Tabs.Screen name="index" options={{ title: "Capture", tabBarButtonTestID: "tab-capture" }} />
+      <Tabs.Screen
+        name="records"
+        options={{ title: "Records", tabBarButtonTestID: "tab-records" }}
+      />
+      <Tabs.Screen
+        name="sync-log"
+        options={{ title: "Sync log", tabBarButtonTestID: "tab-sync-log" }}
+      />
     </Tabs>
   );
 }
