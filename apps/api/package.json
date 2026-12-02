@@ -28,6 +28,7 @@
     "@types/ws": "latest",
     "@vitest/coverage-v8": "latest",
     "eslint": "^10",
+    "fast-check": "^4.11.0",
     "tsx": "latest",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8",

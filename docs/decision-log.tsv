@@ -7,5 +7,6 @@ timestamp	phase	decision	why	evidence	result
 2026-12-02T05:00:00Z	T06	global-setup stack with per-run DB; own static server with COOP/COEP	webServer cannot create or drop a database	docs/decisions/t06.md	ok
 2026-12-02T05:00:00Z	T05	merge registers in field_hlc; seq cursor; validate and skew-check before the transaction	one row lock per work order, exactly-once via applied_mutations	docs/decisions/t05.md	ok
 2026-12-02T05:00:00Z	T03	sync SqlDb subset; outbox stores mutation JSON; async open for web	atomic tx without async interleaving; web sync calls fail before worker loads	docs/decisions/t03.md	ok
+2026-12-02T09:00:00Z	T09	sync engine in @field/shared; 100-seq pull overlap; reserve node id seed	share code between app and property suite; closes t05-2	docs/decisions/t09.md	ok
 2026-12-02T06:00:00Z	T08	conditional upsert on (day,bucket); guard wraps live providers only	atomic under parallel callers; replay never touches the table	docs/decisions/t08.md	ok
 2026-12-02T06:00:00Z	T07	frames in shared; session emits on value change, closes on done; evidence cap 0.3 after normalization	one frame contract for ws and NDJSON; stable diff	docs/decisions/t07.md	ok

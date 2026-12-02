@@ -6,11 +6,13 @@ export const HlcSchema = z.object({
   node: z.string().min(1),
 });
 
+export const SEED_NODE = "seed";
+
 const base = {
   mutationId: z.string().min(1),
   workOrderId: z.string().min(1),
   field: z.string().min(1),
-  hlc: HlcSchema,
+  hlc: HlcSchema.refine((h) => h.node !== SEED_NODE, { message: "node id seed is reserved" }),
 };
 
 export const Mutation = z.discriminatedUnion("op", [

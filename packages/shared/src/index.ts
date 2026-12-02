@@ -3,4 +3,7 @@ export * from "./hlc.js";
 export * from "./work-order.js";
 export * from "./mutation.js";
 export * from "./merge.js";
+export * from "./seed.js";
+export * from "./sync-protocol.js";
+export * from "./sync-client.js";
 export * from "./frames.js";

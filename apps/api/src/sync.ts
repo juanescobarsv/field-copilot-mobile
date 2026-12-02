@@ -5,6 +5,8 @@ import {
   Mutation,
   PartUsed,
   scalarValue,
+  SEED_NODE,
+  seedRegisters,
   WorkOrderStatus,
   type Clock,
   type Conflict,
@@ -19,8 +21,6 @@ import { AppError } from "./errors.js";
 export const MAX_CLOCK_SKEW_MS = 5 * 60_000;
 const MAX_BATCH = 500;
 const PULL_LIMIT = 200;
-const SEED_NODE = "seed";
-const SEED_HLC = { wall: 0, counter: 0, node: SEED_NODE };
 
 const SCALAR_FIELDS = {
   title: z.string(),
@@ -94,25 +94,6 @@ function toWorkOrder(r: Row): WorkOrder {
     createdAt: Number(r.created_at),
     updatedAt: Number(r.updated_at),
   };
-}
-
-function withSeedRegisters(row: Row): MergeRecord["registers"] {
-  const registers = { ...row.field_hlc };
-  const seed = (key: string, field: string, value: unknown, itemId?: string) => {
-    if (registers[key]) return;
-    registers[key] = {
-      field,
-      ...(itemId === undefined ? {} : { itemId }),
-      byNode: { [SEED_NODE]: { hlc: SEED_HLC, mutationId: `seed:${key}`, value } },
-    };
-  };
-  for (const field of Object.keys(SCALAR_FIELDS) as ScalarField[]) seed(field, field, row[field]);
-  for (const [field, { column }] of Object.entries(LIST_FIELDS)) {
-    for (const item of row[column] as { id: string }[]) {
-      seed(`${field}/${item.id}`, field, item, item.id);
-    }
-  }
-  return registers;
 }
 
 async function lockRows(client: PoolClient, ids: string[], now: number): Promise<Map<string, Row>> {
@@ -200,7 +181,8 @@ export async function syncRoutes(app: FastifyInstance, opts: { clock: Clock }) {
       const ids = [...new Set(mutations.map((m) => m.workOrderId))].sort();
       const rows = await lockRows(client, ids, now);
       const records = new Map<string, MergeRecord>();
-      for (const [id, row] of rows) records.set(id, { id, registers: withSeedRegisters(row) });
+      for (const [id, row] of rows)
+        records.set(id, { id, registers: seedRegisters(toWorkOrder(row), row.field_hlc) });
       const touched = new Set<string>();
       const acks: { mutationId: string; status: "applied" | "duplicate" }[] = [];
       const conflicts: Conflict[] = [];
