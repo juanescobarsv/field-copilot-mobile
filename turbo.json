@@ -14,7 +14,11 @@
       "outputs": ["coverage/**"],
       "passThroughEnv": ["CI", "DATABASE_URL"]
     },
-    "test:e2e": { "dependsOn": ["build"], "cache": false },
+    "test:e2e": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["CI", "DATABASE_URL"]
+    },
     "dev": { "cache": false, "persistent": true }
   }
 }

@@ -1,0 +1,25 @@
+{
+  "name": "@field/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.11.0",
+    "@eslint/js": "^10",
+    "@playwright/test": "^1.57.0",
+    "@field/api": "workspace:*",
+    "@field/mobile": "workspace:*",
+    "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
+    "eslint": "^10",
+    "pg": "^8.23.1",
+    "tsx": "4.23.15",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8"
+  }
+}

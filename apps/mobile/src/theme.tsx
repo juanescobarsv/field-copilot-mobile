@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { useColorScheme } from "react-native";
 import { colors, type Palette, type ThemeName } from "./tokens";
 
@@ -13,6 +21,8 @@ export interface ThemeStorage {
   get(): string | null;
   set(value: ThemeMode): void;
 }
+
+const subscribeNever = () => () => {};
 
 const STORAGE_KEY = "field-theme-mode";
 
@@ -37,7 +47,13 @@ export function ThemeProvider({
   children: ReactNode;
   storage?: ThemeStorage;
 }) {
-  const system = useColorScheme();
+  const live = useColorScheme();
+  const mounted = useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false,
+  );
+  const system = mounted ? live : "light";
   const [mode, setMode] = useState<ThemeMode>(() => parseMode(storage.get()));
   useEffect(() => storage.set(mode), [storage, mode]);
 
