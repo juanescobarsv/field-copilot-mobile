@@ -26,3 +26,4 @@ timestamp	phase	decision	why	evidence	result
 2026-12-04T12:00:00Z	T18	Serverless handler wraps Fastify; DEMO_MODE forces replay; e2e uses same handler	Deployed demo must not reach live providers and must run the function path in CI	docs/decisions/t18.md	ok
 2026-12-05T12:00:00Z	T19	Guard Vercel without DEMO_MODE, add nosniff and frame-ancestors, no rate limiter	Limiter needs a dependency and shared state; auth gap documented	docs/decisions/harden.md	ok
 2026-12-02T07:00:00Z	T20	Authenticated smoke test through vercel curl proxy, not a bypass secret	Guard blocked secret in env var; protection stays ON with no bypass credential	docs/build-log/ship.md	ok
+2026-12-02T14:00:00Z	T21	No demo GIF; screenshot sequence and honest note; link decisions and build-log directories, not the unbuilt index files	no capture tool on the machine; docs/decisions.md and docs/build-log.md do not exist yet	docs/build-log/docs.md	ok
