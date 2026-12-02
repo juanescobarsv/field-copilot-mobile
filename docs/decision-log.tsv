@@ -10,5 +10,6 @@ timestamp	phase	decision	why	evidence	result
 2026-12-02T09:00:00Z	T09	sync engine in @field/shared; 100-seq pull overlap; reserve node id seed	share code between app and property suite; closes t05-2	docs/decisions/t09.md	ok
 2026-12-02T06:00:00Z	T08	conditional upsert on (day,bucket); guard wraps live providers only	atomic under parallel callers; replay never touches the table	docs/decisions/t08.md	ok
 2026-12-02T06:00:00Z	T07	frames in shared; session emits on value change, closes on done; evidence cap 0.3 after normalization	one frame contract for ws and NDJSON; stable diff	docs/decisions/t07.md	ok
+2026-12-02T10:00:00Z	T13	connectExtraction for ws and http-ndjson; edit lock in pure reducer; device source behind injected SpeechModule	one frame contract; testable without native module	docs/decisions/t13.md	ok
 2026-12-02T03:00:00Z	T12	key-term labels; replay gate vs committed baseline, no tolerance	paraphrase-tolerant; replay is deterministic	docs/decisions/t12.md	ok
 2026-12-02T03:00:00Z	T12	prompt extract-v2 on Haiku; Sonnet not adopted	dev exact 30/40 to 36/40; Sonnet 38/40 CIs overlap	docs/evals.md	ok
