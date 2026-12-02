@@ -7,7 +7,10 @@ import { loadReplayFixtures } from "./replay-fixtures.js";
 const env = parseEnv(process.env);
 const app = await buildApp({
   env,
-  provider: createProvider(parseAiEnv(process.env), { fixtures: loadReplayFixtures() }),
+  publicDemo: env.PUBLIC_DEMO,
+  provider: createProvider(env.PUBLIC_DEMO ? "replay" : parseAiEnv(process.env), {
+    fixtures: loadReplayFixtures(),
+  }),
   limits: parseBudgetLimits(process.env),
 });
 await app.listen({ port: env.API_PORT, host: "0.0.0.0" });

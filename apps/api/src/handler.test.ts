@@ -27,6 +27,19 @@ describe("DEMO_MODE env", () => {
   });
 });
 
+describe("PUBLIC_DEMO env", () => {
+  it("defaults to off, parses 1, rejects other values", () => {
+    expect(parseEnv({ DATABASE_URL: "x" }).PUBLIC_DEMO).toBe(false);
+    expect(parseEnv({ DATABASE_URL: "x", PUBLIC_DEMO: "1" }).PUBLIC_DEMO).toBe(true);
+    expect(() => parseEnv({ DATABASE_URL: "x", PUBLIC_DEMO: "true" })).toThrow(/PUBLIC_DEMO/);
+  });
+
+  it("satisfies the Vercel start guard", () => {
+    const base = { DATABASE_URL: "postgres://127.0.0.1:1/none", LOG_LEVEL: "silent" };
+    expect(() => createHandler({ ...base, VERCEL: "1", PUBLIC_DEMO: "1" })).not.toThrow();
+  });
+});
+
 describe("Vercel guard", () => {
   const base = { DATABASE_URL: "postgres://127.0.0.1:1/none", LOG_LEVEL: "silent" };
 

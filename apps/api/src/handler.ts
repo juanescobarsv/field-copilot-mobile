@@ -9,12 +9,14 @@ export type NodeHandler = (req: IncomingMessage, res: ServerResponse) => Promise
 
 export function createHandler(source: Record<string, string | undefined>): NodeHandler {
   const env = parseEnv(source);
-  if (source.VERCEL && !env.DEMO_MODE) {
+  if (source.VERCEL && !env.DEMO_MODE && !env.PUBLIC_DEMO) {
     throw new Error("Refusing to start on Vercel: set DEMO_MODE=true (replay provider only).");
   }
-  const providerName = env.DEMO_MODE ? "replay" : parseAiEnv(source);
+  const providerName = env.DEMO_MODE || env.PUBLIC_DEMO ? "replay" : parseAiEnv(source);
   const ready = buildApp({
     env,
+    publicDemo: env.PUBLIC_DEMO,
+    trustProxy: Boolean(source.VERCEL),
     provider: createProvider(providerName, { fixtures: loadReplayFixtures() }),
     limits: parseBudgetLimits(source),
   }).then(async (app) => {

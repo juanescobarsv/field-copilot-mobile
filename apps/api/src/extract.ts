@@ -11,6 +11,7 @@ import {
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import { z } from "zod";
 import { createBudget, guardProvider, type BudgetLimits } from "./budget.js";
+import { DEMO_REPLAY_MESSAGE } from "./demo-guard.js";
 import { AppError } from "./errors.js";
 
 export const MAX_LIVE_CALLS_PER_CONNECTION = 20;
@@ -21,6 +22,7 @@ export type ExtractRoutesOptions = {
   limits: BudgetLimits;
   wsIdleMs: number;
   fixtures?: readonly TranscriptFixture[];
+  publicDemo?: boolean;
 };
 
 export const MAX_STREAM_BODY_BYTES = 1024;
@@ -78,7 +80,11 @@ export async function extractRoutes(app: FastifyInstance, opts: ExtractRoutesOpt
   app.post("/api/extract/stream", { bodyLimit: MAX_STREAM_BODY_BYTES }, async (req, reply) => {
     const { fixture: id } = StreamBody.parse(req.body);
     const fixture = findTranscriptFixture(id, opts.fixtures ?? TRANSCRIPT_FIXTURES);
-    if (!fixture) throw new AppError(404, "fixture_not_found", "Unknown transcript fixture.");
+    if (!fixture) {
+      throw opts.publicDemo
+        ? new AppError(404, "demo_replay_only", DEMO_REPLAY_MESSAGE)
+        : new AppError(404, "fixture_not_found", "Unknown transcript fixture.");
+    }
 
     reply.hijack();
     const res = reply.raw;
