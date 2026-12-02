@@ -21,6 +21,34 @@ test("API is up and seeded stack serves the shell with isolation headers", async
 });
 
 for (const scheme of ["light", "dark"] as const) {
+  test.describe(`${scheme} theme, unknown route`, () => {
+    test.use({ colorScheme: scheme });
+
+    test("shows the not-found page with a way home and no blocking axe violations", async ({
+      page,
+    }) => {
+      await page.goto("/no-such-route");
+      await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+      expect(await blockingViolations(page, scheme)).toEqual([]);
+      await page.getByRole("link", { name: "Go to Capture" }).click();
+      await expect(page.getByRole("tab", { name: "Capture", selected: true })).toBeVisible();
+    });
+  });
+}
+
+test("web export ships Open Graph and Twitter meta tags with a served image", async ({ page }) => {
+  await page.goto("/");
+  const og = await page.locator('meta[property="og:image"]').getAttribute("content");
+  expect(og).toBeTruthy();
+  for (const name of ['meta[property="og:title"]', 'meta[name="twitter:card"]']) {
+    expect(await page.locator(name).count()).toBe(1);
+  }
+  const image = await page.request.get(new URL(og as string, page.url()).toString());
+  expect(image.status()).toBe(200);
+  expect(image.headers()["content-type"]).toContain("image/png");
+});
+
+for (const scheme of ["light", "dark"] as const) {
   test.describe(`${scheme} theme`, () => {
     test.use({ colorScheme: scheme });
 

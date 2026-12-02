@@ -13,6 +13,6 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
-    volumes: [pgdata:/var/lib/postgresql/data]
+    volumes: [pgdata:/var/lib/postgresql]
 volumes:
   pgdata:

@@ -31,6 +31,10 @@ The web export is static; one Node function (`api/index.mjs`) wraps the Fastify 
 3. Set `DEMO_MODE=true` and `AI_PROVIDER=replay` in Vercel, then deploy.
 4. Keep Deployment Protection ON. An anonymous `curl -I` must get 401 or a redirect to Vercel login; check `/health` (`db:"ok"`) from an authenticated session.
 
+### Security note
+
+`/api/sync` and `/api/extract/stream` have no authentication and no rate limit. The only protection on the demo is Vercel Deployment Protection, so keep it ON. The deployed function refuses to start on Vercel unless `DEMO_MODE=true`, and the budget guard (`DAILY_BUDGET_USD`) caps live-provider spend for local runs. Before any public deployment, add per-user auth and a rate limit. The web build sends `X-Content-Type-Options: nosniff` and `frame-ancestors 'none'`.
+
 ## 60-second demo script
 
 All transcripts are labelled "Transcript fixture"; no speech-to-text API runs.

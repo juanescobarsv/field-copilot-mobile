@@ -22,7 +22,7 @@ export async function waitForTheme(page: Page, scheme: keyof typeof BACKGROUND):
   await waitForHydration(page);
   await page.waitForFunction(
     (expected) =>
-      Array.from(document.querySelectorAll("div")).some(
+      Array.from(document.querySelectorAll("div, main")).some(
         (el) => getComputedStyle(el).backgroundColor === expected,
       ),
     BACKGROUND[scheme],

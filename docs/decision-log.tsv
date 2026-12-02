@@ -24,3 +24,4 @@ timestamp	phase	decision	why	evidence	result
 2026-12-02T12:00:00Z	T17	measure-app.ts reports axe rule ids; native cold start unmeasured	no simulator run	docs/metrics.md	ok
 2026-12-04T12:00:00Z	T16	Maestro flows validated by source test; run skipped, no CLI or simulator	CI has neither; avoid claiming a run	docs/decisions/t16.md	ok
 2026-12-04T12:00:00Z	T18	Serverless handler wraps Fastify; DEMO_MODE forces replay; e2e uses same handler	Deployed demo must not reach live providers and must run the function path in CI	docs/decisions/t18.md	ok
+2026-12-05T12:00:00Z	T19	Guard Vercel without DEMO_MODE, add nosniff and frame-ancestors, no rate limiter	Limiter needs a dependency and shared state; auth gap documented	docs/decisions/harden.md	ok

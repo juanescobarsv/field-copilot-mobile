@@ -7,6 +7,9 @@ import Head from "expo-router/head";
 import { AppProvider } from "../components/AppProvider";
 import { ThemeProvider } from "../theme";
 
+const DESCRIPTION =
+  "Offline-first Expo app that turns dictated field updates into structured work orders, with deterministic sync conflict resolution.";
+
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Geist_400Regular, Geist_500Medium, GeistMono_400Regular });
   if (!loaded && !error) return null;
@@ -14,6 +17,17 @@ export default function RootLayout() {
     <ThemeProvider>
       <Head>
         <title>Field Copilot</title>
+        <meta name="description" content={DESCRIPTION} />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content="Field Copilot" />
+        <meta property="og:description" content={DESCRIPTION} />
+        <meta property="og:image" content="/og.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content="Field Copilot" />
+        <meta name="twitter:description" content={DESCRIPTION} />
+        <meta name="twitter:image" content="/og.png" />
       </Head>
       <AppProvider>
         <Stack screenOptions={{ headerShown: false }} />

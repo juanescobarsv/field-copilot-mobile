@@ -36,6 +36,25 @@ Playwright, Chromium, fresh browser context per run (empty cache), n=10, one run
 
 Limit: loopback and a fast CPU hide real network and device cost; these are a floor, not a user-facing estimate.
 
+## Lighthouse (web export)
+
+Lighthouse 13.6.0, headless Chrome for Testing 159 (Playwright build), `/` only, default mobile emulation with simulated slow 4G and 4x CPU slowdown, n=5 sequential runs, 2026-12-02, Apple M4 Pro, macOS 27.2.1. Served by a local static server on loopback that sends the same COOP, COEP, nosniff and frame-ancestors headers as `vercel.json`. No API behind it, so the capture screen's own `/api` calls return 404 (the `errors-in-console` finding).
+
+| Measure                  | Runs (n=5)                        | min to max        |
+| ------------------------ | --------------------------------- | ----------------- |
+| Performance score        | 56, 69, 69, 57, 68                | 56 to 69          |
+| Accessibility score      | 100 in all 5                      | 100               |
+| Best practices score     | 96 in all 5                       | 96                |
+| SEO score                | 100 in all 5                      | 100               |
+| First Contentful Paint   | 6305, 764, 758, 6305, 760         | 758 to 6305 ms    |
+| Largest Contentful Paint | 12767, 12739, 12732, 12740, 12739 | 12732 to 12767 ms |
+| Total Blocking Time      | 196, 245, 236, 183, 253           | 183 to 253 ms     |
+| Cumulative Layout Shift  | 0 in all 5                        | 0                 |
+
+Reading: LCP is a text node on the capture screen that appears only after the SQLite wasm worker starts. The page transfers about 2.7 MB (entry JS 1.1 MB, common JS 0.6 MB, wasm 0.6 MB, three fonts 0.3 MB) before that. Under slow-4G simulation that dominates. FCP is bimodal (two runs at 6.3 s) and the cause is unresolved. The 5-run spread in score (13 points) exceeds any change a small edit would make, so treat the score as a range. Not measured: a real device, a deployed URL, and routes other than `/`. A first set of runs without COOP and COEP showed the app stuck on "SharedArrayBuffer is not defined"; those runs were discarded.
+
+The accessibility score went from 96 to 100 after the capture, records and sync log screens got a `main` landmark (Lighthouse `landmark-one-main`).
+
 ## Native cold start
 
 Unmeasured. No iOS or Android simulator run was done for this task.

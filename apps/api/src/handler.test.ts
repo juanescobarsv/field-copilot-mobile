@@ -27,6 +27,20 @@ describe("DEMO_MODE env", () => {
   });
 });
 
+describe("Vercel guard", () => {
+  const base = { DATABASE_URL: "postgres://127.0.0.1:1/none", LOG_LEVEL: "silent" };
+
+  it("refuses to start on Vercel unless DEMO_MODE is true", () => {
+    expect(() => createHandler({ ...base, VERCEL: "1" })).toThrow(/DEMO_MODE/);
+    expect(() => createHandler({ ...base, VERCEL: "1", DEMO_MODE: "false" })).toThrow(/DEMO_MODE/);
+  });
+
+  it("starts on Vercel with DEMO_MODE true and off Vercel without it", () => {
+    expect(() => createHandler({ ...base, VERCEL: "1", DEMO_MODE: "true" })).not.toThrow();
+    expect(() => createHandler(base)).not.toThrow();
+  });
+});
+
 describe("serverless handler", () => {
   it("serves /health through a plain node http server", { timeout: 15_000 }, async () => {
     const url = await serve({

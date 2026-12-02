@@ -9,6 +9,9 @@ export type NodeHandler = (req: IncomingMessage, res: ServerResponse) => Promise
 
 export function createHandler(source: Record<string, string | undefined>): NodeHandler {
   const env = parseEnv(source);
+  if (source.VERCEL && !env.DEMO_MODE) {
+    throw new Error("Refusing to start on Vercel: set DEMO_MODE=true (replay provider only).");
+  }
   const providerName = env.DEMO_MODE ? "replay" : parseAiEnv(source);
   const ready = buildApp({
     env,
