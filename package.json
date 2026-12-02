@@ -1,6 +1,6 @@
 {
   "name": "field-copilot-mobile",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Offline-first Expo (React Native) app that turns dictated field updates into structured work-order records, with a WebSocket extraction backend and deterministic field-level sync conflict resolution.",
   "keywords": [
@@ -36,9 +36,12 @@
     "test:e2e": "turbo run test:e2e --",
     "format": "prettier --check .",
     "test:maestro": "bash scripts/maestro.sh",
-    "format:fix": "prettier --write ."
+    "format:fix": "prettier --write .",
+    "demo:gif": "node scripts/build-demo-gif.mjs"
   },
   "devDependencies": {
+    "gifenc": "1.0.3",
+    "pngjs": "7.0.0",
     "prettier": "^3.10.1",
     "turbo": "latest"
   }

@@ -4,9 +4,9 @@
 
 > This repository is private. The live demo at https://field-copilot-mobile.vercel.app is behind Vercel Deployment Protection, so it asks for a Vercel login. The screenshots below show it. The CI badge only renders for people with repository access.
 
-![Capture screen in the light theme after a recorded transcript fixture streamed fields with confidence meters](docs/screenshots/capture-light.png)
+![Demo slideshow: capture screen and records list in light and dark themes, built from screenshots](docs/demo.gif)
 
-No demo GIF was recorded: no screen-capture tool is installed on the build machine and none was added. The screenshot sequence below and the [60-second demo script](#60-second-demo-script) stand in for it. No walkthrough video exists.
+The GIF above is an 8 s slideshow of the four screenshots below (light and dark, Capture and Records). It is built from still images with `pnpm demo:gif`, not recorded from a running session, and it shows no streaming or offline behavior. The [60-second demo script](#60-second-demo-script) describes the full flow. No walkthrough video exists.
 
 ## At a glance
 
@@ -17,7 +17,7 @@ No demo GIF was recorded: no screen-capture tool is installed on the build machi
 - **Results (measured, 2026-12-02, one Apple M4 Pro laptop):** held-out extraction exact match 0.850 (17/20 cases) with 0/4 injection attempts followed; offline exactly-once property run in CI reports `exactly_once` equal to `edits` on every seed checked (for example 756 of 756); Lighthouse accessibility 100 in 5 of 5 runs; web export 492,543 B gzip JS; end-of-dictation to done p95 5983 ms with the local `claude-cli` provider (3 runs of 30). Details and limits: [docs/metrics.md](docs/metrics.md), [docs/evals.md](docs/evals.md).
 - **Status and version:** v1.0.0, 2026-12-02.
 - **Data:** Synthetic. 12 seeded work orders, 60 synthetic transcripts, recorded transcript fixtures. No real technician speech.
-- **Where to look:** [Case study](docs/case-study.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions) · [Build log](docs/build-log) · [Evals](docs/evals.md) · [Metrics](docs/metrics.md)
+- **Where to look:** [Case study](docs/case-study.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions/00-plan.md) · [Build log](docs/build-log/00-plan.md) · [Evals](docs/evals.md) · [Metrics](docs/metrics.md)
 
 ## Contents
 
@@ -117,14 +117,16 @@ Key points. Full detail in [docs/architecture.md](docs/architecture.md).
 
 | Metric                                                                          | Value (from real runs)                                                                                  |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Unit tests                                                                      | shared 34, ai 49, metrics 8, api 55, mobile 97 (T19 full-suite run)                                     |
-| e2e                                                                             | 18 of 18 Playwright tests (chromium and demo projects) in the T19 run                                   |
+| Unit tests                                                                      | shared 34, ai 49, metrics 8, api 57, mobile 99 (CI run 46828733555 on main, 2026-12-02)                 |
+| e2e                                                                             | 21 of 21 Playwright tests (chromium and demo projects) in CI run 46828733555 on main, 2026-12-02        |
 | Eval, held-out (n=20, replay of recorded `claude-haiku-5-5` output, 2026-12-02) | precision 0.948, recall 0.982, exact match 0.850 (Wilson 95% CI 0.640 to 0.948), injection followed 0/4 |
 | Lighthouse (n=5, local server, slow-4G simulation)                              | accessibility 100, best practices 96, SEO 100, performance 56 to 69, LCP about 12.7 s                   |
 | axe                                                                             | no serious or critical violations on 3 routes in light and dark; 1 moderate `region` each               |
 | Latency, end to done, p95                                                       | replay 0.54 ms (server only); `claude-cli` 5983 ms (3 x 30 sessions)                                    |
 | Cost per request                                                                | Not measured. The model ran through a local subscription CLI, not a priced API.                         |
 | Native cold start                                                               | Unmeasured. No simulator run.                                                                           |
+
+Reproduce: tests `pnpm test`; e2e `pnpm test:e2e`; eval `pnpm --filter @field/ai eval --split heldout --provider replay`; latency `pnpm --filter @field/metrics latency --provider <replay|claude-cli>`; bundle size, axe and cold start `pnpm --filter @field/metrics app` (needs a migrated `DATABASE_URL`); Lighthouse was run by hand with Lighthouse CLI 13.6.0 and has no script, settings in [docs/metrics.md](docs/metrics.md#lighthouse-web-export). Nothing in this table was run on a device or simulator; the Maestro flows were never run.
 
 Sources and limits: [docs/metrics.md](docs/metrics.md), [docs/evals.md](docs/evals.md). Dataset v1 has one author, so label agreement is not measured. Each eval configuration ran once.
 
