@@ -478,6 +478,45 @@ importers:
         specifier: latest
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15))
 
+  scripts:
+    devDependencies:
+      '@axe-core/playwright':
+        specifier: ^4.11.0
+        version: 4.14.1(playwright-core@1.65.1)
+      '@eslint/js':
+        specifier: ^10
+        version: 10.0.1(eslint@10.16.0(supports-color@8.1.1))
+      '@field/ai':
+        specifier: workspace:*
+        version: link:../packages/ai
+      '@field/api':
+        specifier: workspace:*
+        version: link:../apps/api
+      '@field/shared':
+        specifier: workspace:*
+        version: link:../packages/shared
+      '@playwright/test':
+        specifier: ^1.57.0
+        version: 1.65.1
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
+      eslint:
+        specifier: ^10
+        version: 10.16.0(supports-color@8.1.1)
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      typescript-eslint:
+        specifier: ^8
+        version: 8.74.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
+      vitest:
+        specifier: latest
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15))
+
 packages:
 
   2g@1.0.1:
