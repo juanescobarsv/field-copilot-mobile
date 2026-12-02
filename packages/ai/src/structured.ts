@@ -4,7 +4,10 @@ import type { LlmProvider, LlmRequest, LlmResponse } from "./types.js";
 
 export const RETRY_STEP_OFFSET = 100;
 
+export const MAX_JSON_SCAN_CHARS = 64 * 1024;
+
 export function extractFirstJsonObject(text: string): string | null {
+  if (text.length > MAX_JSON_SCAN_CHARS) return null;
   for (let start = text.indexOf("{"); start !== -1; start = text.indexOf("{", start + 1)) {
     let depth = 0;
     let inString = false;

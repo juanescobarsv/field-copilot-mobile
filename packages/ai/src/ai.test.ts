@@ -1,7 +1,7 @@
 import type { ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
   type FixtureMap,
@@ -9,7 +9,9 @@ import {
   type LlmRequest,
   LlmError,
   PROVIDER_NAMES,
+  MAX_JSON_SCAN_CHARS,
   completeStructured,
+  extractFirstJsonObject,
   createProvider,
   createRecorder,
   parseAiEnv,
@@ -263,5 +265,46 @@ describe("factory and env", () => {
     const keyName = ["ANTHROPIC", "API", "KEY"].join("_");
     const env = buildChildEnv({ PATH: "/bin", [keyName]: "x", DATABASE_URL: "y", HOME: "/h" });
     expect(env).toEqual({ PATH: "/bin", HOME: "/h" });
+  });
+});
+
+describe("ci environment guard", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("refuses live providers when the CI environment variable is set", () => {
+    vi.stubEnv("CI", "true");
+    expect(() => createProvider("claude-cli")).toThrow(
+      expect.objectContaining({ code: "live_disabled_in_ci" }),
+    );
+    expect(() => createProvider("api")).toThrow(
+      expect.objectContaining({ code: "live_disabled_in_ci" }),
+    );
+    vi.stubEnv("CI", "");
+    expect(createProvider("claude-cli").name).toBe("claude-cli");
+  });
+});
+
+describe("extractFirstJsonObject", () => {
+  it("finds an object within the cap and refuses input above it", () => {
+    expect(extractFirstJsonObject('x {"a":1} y')).toBe('{"a":1}');
+    const padded = `${" ".repeat(MAX_JSON_SCAN_CHARS)}{"a":1}`;
+    expect(extractFirstJsonObject(padded)).toBeNull();
+  });
+});
+
+describe("claude-cli default environment", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("passes the process environment through the allowlist", async () => {
+    vi.stubEnv("PATH", "/stub/bin");
+    vi.stubEnv("DATABASE_URL", "postgres://stub");
+    let seen: Record<string, string | undefined> = {};
+    const spawn: SpawnLike = (cmd, args, options) => {
+      seen = options.env;
+      return spawnReturning(cliWire)(cmd, args, options);
+    };
+    await createClaudeCliProvider({ ci: false, spawn }).complete(REQUEST);
+    expect(seen["PATH"]).toBe("/stub/bin");
+    expect(seen).not.toHaveProperty("DATABASE_URL");
   });
 });

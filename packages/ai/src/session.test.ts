@@ -1,0 +1,105 @@
+import type { ServerFrame } from "@field/shared";
+import { describe, expect, it } from "vitest";
+import { createExtractionSession } from "./session.js";
+import { LlmError } from "./errors.js";
+import { createFakeProvider } from "./testing.js";
+
+const SEGMENTS = [
+  "Replace the filter on pump four.",
+  "It is in progress.",
+  "Gasket was cracked.",
+  "All done now.",
+];
+
+function reply(fields: Record<string, unknown>): string {
+  return JSON.stringify({ fields });
+}
+
+const title = { value: "Replace filter", confidence: 0.9, evidence: "Replace the filter" };
+const inProgress = { value: "in_progress", confidence: 0.8, evidence: "in progress" };
+const notes = { value: "Cracked gasket", confidence: 0.7, evidence: "Gasket was cracked" };
+const done = { value: "done", confidence: 0.9, evidence: "All done" };
+
+function setup(script: Parameters<typeof createFakeProvider>[0]) {
+  const frames: ServerFrame[] = [];
+  let tick = 0;
+  const provider = createFakeProvider(script);
+  const session = createExtractionSession({
+    provider,
+    send: (f) => frames.push(f),
+    now: () => (tick += 5),
+  });
+  return { frames, provider, session };
+}
+
+describe("extraction session", () => {
+  it("emits field frames only for changed values, then exactly one done", async () => {
+    const { frames, provider, session } = setup([
+      reply({ title }),
+      reply({ title, status: inProgress }),
+      reply({ title, status: inProgress, notes }),
+      reply({ title, status: done, notes }),
+    ]);
+    await session.handle({ type: "start" });
+    for (const text of SEGMENTS) await session.handle({ type: "final", text });
+    await session.handle({ type: "end" });
+
+    const fieldFrames = frames.filter((f) => f.type === "field");
+    expect(
+      fieldFrames.map((f) => [f.type === "field" && f.name, f.type === "field" && f.value]),
+    ).toEqual([
+      ["title", "Replace filter"],
+      ["status", "in_progress"],
+      ["notes", "Cracked gasket"],
+      ["status", "done"],
+    ]);
+    const dones = frames.filter((f) => f.type === "done");
+    expect(dones).toHaveLength(1);
+    expect(frames.at(-1)).toMatchObject({ type: "done", calls: 4, repairs: 0 });
+    expect(provider.requests).toHaveLength(4);
+    expect(provider.requests[3]?.replay.input).toBe(SEGMENTS.join(" "));
+  });
+
+  it("extracts at end when a partial is pending and includes its text", async () => {
+    const { frames, provider, session } = setup([reply({ title }), reply({ title, status: done })]);
+    await session.handle({ type: "final", text: SEGMENTS[0] ?? "" });
+    await session.handle({ type: "partial", text: "All done" });
+    expect(provider.requests).toHaveLength(1);
+    await session.handle({ type: "end" });
+    expect(provider.requests).toHaveLength(2);
+    expect(provider.requests[1]?.replay.input).toContain("All done");
+    expect(frames.some((f) => f.type === "field" && f.name === "status")).toBe(true);
+    expect(frames.filter((f) => f.type === "done")).toHaveLength(1);
+  });
+
+  it("answers an invalid client frame with an error frame and stays usable", async () => {
+    const { frames, session } = setup([reply({ title })]);
+    await session.handle({ type: "bogus" });
+    await session.handle("not an object");
+    expect(frames.filter((f) => f.type === "error")).toHaveLength(2);
+    expect(frames[0]).toMatchObject({ type: "error", code: "invalid_frame" });
+    await session.handle({ type: "final", text: SEGMENTS[0] ?? "" });
+    expect(frames.some((f) => f.type === "field" && f.name === "title")).toBe(true);
+  });
+
+  it("reports a failed extraction as an error frame and keeps the session usable", async () => {
+    const { frames, session } = setup([new LlmError("cli_timeout", "slow"), reply({ title })]);
+    await session.handle({ type: "final", text: SEGMENTS[0] ?? "" });
+    expect(frames).toEqual([
+      { type: "error", code: "extraction_failed", message: expect.stringContaining("cli_timeout") },
+    ]);
+    await session.handle({ type: "final", text: SEGMENTS[1] ?? "" });
+    expect(frames.some((f) => f.type === "field")).toBe(true);
+  });
+
+  it("rejects frames after done until a new start", async () => {
+    const { frames, session } = setup([reply({ title }), reply({ title })]);
+    await session.handle({ type: "final", text: SEGMENTS[0] ?? "" });
+    await session.handle({ type: "end" });
+    await session.handle({ type: "final", text: SEGMENTS[1] ?? "" });
+    expect(frames.at(-1)).toMatchObject({ type: "error", code: "session_closed" });
+    await session.handle({ type: "start" });
+    await session.handle({ type: "final", text: SEGMENTS[1] ?? "" });
+    expect(frames.at(-1)).toMatchObject({ type: "field", name: "title" });
+  });
+});

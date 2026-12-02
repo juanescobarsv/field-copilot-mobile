@@ -47,14 +47,11 @@ export const CHILD_ENV_ALLOWLIST = [
   "CLAUDE_CONFIG_DIR",
 ] as const;
 
-const DENIED_ENV = /^(DATABASE_URL|ANTHROPIC_|AWS_|CLAUDE_CODE_)/;
-
 export function buildChildEnv(source: Record<string, string | undefined>): Record<string, string> {
   const allowed: readonly string[] = CHILD_ENV_ALLOWLIST;
   return Object.fromEntries(
     Object.entries(source).filter(
-      (entry): entry is [string, string] =>
-        entry[1] !== undefined && allowed.includes(entry[0]) && !DENIED_ENV.test(entry[0]),
+      (entry): entry is [string, string] => entry[1] !== undefined && allowed.includes(entry[0]),
     ),
   );
 }
@@ -86,7 +83,6 @@ export interface ClaudeCliConfig {
   env?: Record<string, string | undefined>;
   spawn?: SpawnLike;
   ci?: boolean;
-  maxOutputBytes?: number;
 }
 
 const DEFAULT_MODELS: Record<ModelTier, string> = { fast: "haiku", smart: "sonnet" };
@@ -231,10 +227,10 @@ export function createClaudeCliProvider(config: ClaudeCliConfig = {}): LlmProvid
           spawnFn,
           binary,
           buildClaudeArgs({ model, systemPromptFile }),
-          { cwd, env: buildChildEnv(config.env ?? {}) },
+          { cwd, env: buildChildEnv(config.env ?? process.env) },
           renderPrompt(req),
           timeoutMs,
-          config.maxOutputBytes ?? MAX_CLI_OUTPUT_BYTES,
+          MAX_CLI_OUTPUT_BYTES,
           signal,
         );
         if (code !== 0) {

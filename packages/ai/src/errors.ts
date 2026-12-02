@@ -20,7 +20,3 @@ export class LlmError extends Error {
     this.code = code;
   }
 }
-
-export function isLlmError(err: unknown): err is LlmError {
-  return err instanceof LlmError;
-}

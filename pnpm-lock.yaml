@@ -367,6 +367,9 @@ importers:
       '@anthropic-ai/sdk':
         specifier: ^1.15.0
         version: 1.15.0(zod@4.6.7)
+      '@field/shared':
+        specifier: workspace:*
+        version: link:../shared
       zod:
         specifier: ^4.6.7
         version: 4.6.7

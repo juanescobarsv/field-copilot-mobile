@@ -10,7 +10,6 @@ export type FakeScriptItem =
 export interface FakeProvider extends LlmProvider {
   readonly name: "fake";
   readonly requests: LlmRequest[];
-  remaining(): number;
 }
 
 export function createFakeProvider(script: FakeScriptItem[] = []): FakeProvider {
@@ -19,7 +18,6 @@ export function createFakeProvider(script: FakeScriptItem[] = []): FakeProvider 
   return {
     name: "fake",
     requests,
-    remaining: () => queue.length,
     async complete(req) {
       requests.push(req);
       const next = queue.shift();
