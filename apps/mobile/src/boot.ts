@@ -3,6 +3,7 @@ import { AppState, Platform } from "react-native";
 import { createHttpTransport, systemClock } from "@field/shared";
 import { resolveApiBase, type ApiEnv } from "./extraction/config";
 import { createAppModel, type AppModel } from "./app-model";
+import { demoStore, demoTransport, fetchPublicDemo } from "./demo";
 import { startSync } from "./sync/start-sync";
 
 function newId(): string {
@@ -21,20 +22,23 @@ export const apiEnv = (): ApiEnv => ({
   dev: __DEV__,
 });
 
-export async function bootApp(): Promise<{ model: AppModel; stop(): void }> {
+export async function bootApp(): Promise<{ model: AppModel; stop(): void; demo: boolean }> {
   const { openExpoDb } = await import("./db/expo-db");
   const db = await openExpoDb("field.db");
   const baseUrl = resolveApiBase(apiEnv());
   const remote = createHttpTransport(baseUrl);
+  const demo = await fetchPublicDemo(baseUrl);
+  const demoRemote = demoTransport(remote);
   const model = createAppModel({
     db,
     clock: systemClock,
     newId,
-    remotePush: (mutations) => remote.push(mutations),
+    remotePush: (mutations) => (demo ? demoRemote : remote).push(mutations),
   });
   const sync = startSync({
-    store: model.syncStore,
+    store: demo ? demoStore(model.syncStore) : model.syncStore,
     baseUrl,
+    ...(demo ? { transport: demoRemote } : {}),
     netInfo: NetInfo,
     appState: AppState,
     timers: {
@@ -44,5 +48,5 @@ export async function bootApp(): Promise<{ model: AppModel; stop(): void }> {
     onEvent: model.onSyncEvent,
   });
   model.bindEngine(sync.engine);
-  return { model, stop: sync.stop };
+  return { model, stop: sync.stop, demo };
 }
