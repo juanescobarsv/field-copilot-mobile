@@ -1,0 +1,111 @@
+import { z } from "zod";
+import { Mutation, WorkOrder } from "@field/shared";
+import type { SqlDb } from "./sql-db";
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS work_orders (
+  id TEXT PRIMARY KEY NOT NULL,
+  title TEXT NOT NULL,
+  status TEXT NOT NULL,
+  site TEXT NOT NULL,
+  asset TEXT NOT NULL,
+  notes TEXT NOT NULL,
+  transcript TEXT NOT NULL,
+  parts_used TEXT NOT NULL,
+  follow_ups TEXT NOT NULL,
+  sample INTEGER NOT NULL,
+  seq INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS outbox (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  mutation_id TEXT NOT NULL UNIQUE,
+  mutation TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS conflict_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  work_order_id TEXT NOT NULL,
+  field TEXT NOT NULL,
+  item_id TEXT,
+  winner_mutation_id TEXT NOT NULL,
+  loser_mutation_id TEXT NOT NULL,
+  loser_node TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS meta (
+  key TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL
+);
+`;
+
+export function migrate(db: SqlDb): void {
+  db.exec(SCHEMA);
+}
+
+const WorkOrderRow = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: z.string(),
+  site: z.string(),
+  asset: z.string(),
+  notes: z.string(),
+  transcript: z.string(),
+  parts_used: z.string(),
+  follow_ups: z.string(),
+  sample: z.number(),
+  seq: z.number(),
+  created_at: z.number(),
+  updated_at: z.number(),
+});
+
+const OutboxRow = z.object({ mutation: z.string() });
+
+export function insertWorkOrder(db: SqlDb, wo: WorkOrder): void {
+  db.run(
+    `INSERT OR REPLACE INTO work_orders (id, title, status, site, asset, notes, transcript, parts_used, follow_ups, sample, seq, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      wo.id,
+      wo.title,
+      wo.status,
+      wo.site,
+      wo.asset,
+      wo.notes,
+      wo.transcript,
+      JSON.stringify(wo.partsUsed),
+      JSON.stringify(wo.followUps),
+      wo.sample ? 1 : 0,
+      wo.seq,
+      wo.createdAt,
+      wo.updatedAt,
+    ],
+  );
+}
+
+export function readWorkOrders(db: SqlDb): WorkOrder[] {
+  return db.all("SELECT * FROM work_orders ORDER BY seq, id").map((raw) => {
+    const row = WorkOrderRow.parse(raw);
+    return WorkOrder.parse({
+      id: row.id,
+      title: row.title,
+      status: row.status,
+      site: row.site,
+      asset: row.asset,
+      notes: row.notes,
+      transcript: row.transcript,
+      partsUsed: JSON.parse(row.parts_used),
+      followUps: JSON.parse(row.follow_ups),
+      sample: row.sample === 1,
+      seq: row.seq,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    });
+  });
+}
+
+export function readOutbox(db: SqlDb): Mutation[] {
+  return db
+    .all("SELECT mutation FROM outbox ORDER BY seq")
+    .map((raw) => Mutation.parse(JSON.parse(OutboxRow.parse(raw).mutation)));
+}

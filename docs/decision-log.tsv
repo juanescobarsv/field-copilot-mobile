@@ -4,3 +4,4 @@ timestamp	phase	decision	why	evidence	result
 2026-12-02T02:00:00Z	t01a	migrations as plain SQL files with advisory-lock runner; per-test throwaway database	no ORM, isolated tests	apps/api/src/db/migrate.ts	ok
 2026-12-02T03:00:00Z	T02	per-node register, conflicts derived from state	order-dependent incremental conflicts fail determinism	docs/decisions/t02.md	ok
 2026-12-02T04:00:00Z	T01b	text-glyph status icons; localStorage-backed theme override behind an interface	expo-symbols is blank on web; native persistence waits for T03	docs/decisions/t01b.md	ok
+2026-12-02T05:00:00Z	T03	sync SqlDb subset; outbox stores mutation JSON; async open for web	atomic tx without async interleaving; web sync calls fail before worker loads	docs/decisions/t03.md	ok
