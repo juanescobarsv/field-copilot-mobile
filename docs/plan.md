@@ -230,6 +230,7 @@ Acceptance:
 - Waves: T17 moved to wave 6 because its inputs are ready there.
 
 ## Carry-over from T04 review (do in T07)
+
 - packages/ai: cap structured.ts extractFirstJsonObject input (~64 kB); createClaudeCliProvider default env must use buildChildEnv(process.env); add vi.stubEnv("CI","true") test; delete DENIED_ENV, isLlmError, FakeProvider.remaining(), maxOutputBytes; wrap transcript as untrusted text and add an injection eval case; enforce DAILY_BUDGET_USD before any route uses the api provider (T08).
 - Remove apps/mobile/src/app/spike-db.tsx (T03 spike route) in T06/T15 before T18; add COOP/COEP headers to vercel.json in T18.
 - T09/T05 follow-up: reserve node id "seed" in the Mutation schema; fix late-commit lower-seq skip (ADR t05-2); cap string lengths and paginate /api/conflicts.
