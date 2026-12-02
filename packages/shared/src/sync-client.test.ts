@@ -132,6 +132,32 @@ describe("sync engine", () => {
     expect(new Set(sentIds.map((ids) => ids.join())).size).toBe(1);
   }, 10_000);
 
+  it("hands the pushed batch to addConflicts", async () => {
+    const t = manualTimers();
+    const m1 = setMut("m1", "a", 10, "x");
+    const { store } = memStore([m1]);
+    const seen: { conflicts: number; pushed: string[] }[] = [];
+    store.addConflicts = (conflicts, pushed) =>
+      seen.push({ conflicts: conflicts.length, pushed: pushed.map((m) => m.mutationId) });
+    const transport: SyncTransport = {
+      push: async (ms) => ({
+        acks: ms.map((m) => ({ mutationId: m.mutationId, status: "applied" as const })),
+        conflicts: [
+          {
+            workOrderId: m1.workOrderId,
+            field: "title",
+            winnerMutationId: "w",
+            loserMutationId: "m1",
+            loserNode: "n",
+          },
+        ],
+      }),
+      pull: async () => emptyPull,
+    };
+    await createSyncEngine({ store, transport, timers: t.timers }).requestSync();
+    expect(seen).toEqual([{ conflicts: 1, pushed: ["m1"] }]);
+  });
+
   it("sends no request while offline and drains on reconnect", async () => {
     const t = manualTimers();
     const { store, outbox } = memStore([setMut("m1", "a", 10, "x")]);

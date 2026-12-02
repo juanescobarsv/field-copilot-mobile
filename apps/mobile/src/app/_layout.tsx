@@ -4,6 +4,7 @@ import { GeistMono_400Regular } from "@expo-google-fonts/geist-mono";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import Head from "expo-router/head";
+import { AppProvider } from "../components/AppProvider";
 import { ThemeProvider } from "../theme";
 
 export default function RootLayout() {
@@ -14,7 +15,9 @@ export default function RootLayout() {
       <Head>
         <title>Field Copilot</title>
       </Head>
-      <Stack screenOptions={{ headerShown: false }} />
+      <AppProvider>
+        <Stack screenOptions={{ headerShown: false }} />
+      </AppProvider>
     </ThemeProvider>
   );
 }

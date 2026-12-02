@@ -1,7 +1,7 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createReadStream, existsSync, statSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { type AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +19,7 @@ const TYPES: Record<string, string> = {
   ".png": "image/png",
   ".ico": "image/x-icon",
   ".ttf": "font/ttf",
+  ".wasm": "application/wasm",
   ".svg": "image/svg+xml",
 };
 
@@ -38,8 +39,27 @@ export function resolveAsset(dir: string, urlPath: string): string | null {
   return null;
 }
 
-export function serveDist(dir: string): Promise<Server> {
+async function proxyToApi(req: IncomingMessage, res: ServerResponse, apiUrl: string) {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk as Buffer);
+  const body = Buffer.concat(chunks);
+  const upstream = await fetch(`${apiUrl}${req.url}`, {
+    method: req.method,
+    headers: { "content-type": req.headers["content-type"] ?? "application/json" },
+    ...(body.length > 0 ? { body } : {}),
+  });
+  res.writeHead(upstream.status, {
+    "Content-Type": upstream.headers.get("content-type") ?? "application/json",
+  });
+  res.end(Buffer.from(await upstream.arrayBuffer()));
+}
+
+export function serveDist(dir: string, apiUrl?: string): Promise<Server> {
   const server = createServer((req, res) => {
+    if (apiUrl && req.url?.startsWith("/api/")) {
+      proxyToApi(req, res, apiUrl).catch(() => res.writeHead(502).end());
+      return;
+    }
     const file = resolveAsset(dir, req.url ?? "/") ?? path.join(dir, "index.html");
     res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
     res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
@@ -121,7 +141,7 @@ export async function startStack(): Promise<Stack> {
     });
     const apiUrl = `http://127.0.0.1:${apiPort}`;
     await waitForHealth(apiUrl, api);
-    web = await serveDist(distDir);
+    web = await serveDist(distDir, apiUrl);
     const webUrl = `http://127.0.0.1:${(web.address() as AddressInfo).port}`;
     return { webUrl, apiUrl, stop };
   } catch (error) {

@@ -30,7 +30,7 @@ export interface SyncStore {
   getCursor(): number;
   setCursor(cursor: number): void;
   applyPulled(records: PulledRecord[]): void;
-  addConflicts(conflicts: Conflict[]): void;
+  addConflicts(conflicts: Conflict[], pushed: Mutation[]): void;
 }
 
 export interface SyncTransport {
@@ -90,7 +90,7 @@ export function createSyncEngine({
       const acked = res.acks.map((a) => a.mutationId).filter((id) => sent.has(id));
       if (acked.length === 0) throw new Error("push acknowledged no mutations");
       store.ack(acked);
-      store.addConflicts(res.conflicts);
+      store.addConflicts(res.conflicts, batch);
       emit({
         type: "push",
         sent: batch.length,

@@ -35,7 +35,6 @@ export function Row({ label, value, trailing, onPress }: RowProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
       onPress={onPress}
       style={{ ...style, minHeight: size.touch }}
     >

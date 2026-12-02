@@ -26,15 +26,34 @@ export function createSqliteSyncStore(db: SqlDb, nowMs: () => number): SyncStore
     applyPulled(records) {
       db.transaction(() => {
         const pending = readOutbox(db);
-        for (const r of records) insertWorkOrder(db, mergePulled(r, pending));
+        for (const r of records) {
+          insertWorkOrder(db, mergePulled(r, pending));
+          for (const reg of Object.values(r.registers)) {
+            for (const entry of Object.values(reg.byNode)) {
+              const hlc = JSON.stringify(entry.hlc);
+              db.run("UPDATE conflict_log SET winner_hlc = ? WHERE winner_mutation_id = ?", [
+                hlc,
+                entry.mutationId,
+              ]);
+              db.run(
+                "UPDATE conflict_log SET loser_hlc = ? WHERE loser_mutation_id = ? AND loser_hlc IS NULL",
+                [hlc, entry.mutationId],
+              );
+            }
+          }
+        }
       });
     },
-    addConflicts(conflicts) {
+    addConflicts(conflicts, pushed) {
+      const hlcOf = (id: string) => {
+        const m = pushed.find((p) => p.mutationId === id);
+        return m ? JSON.stringify(m.hlc) : null;
+      };
       db.transaction(() => {
         for (const c of conflicts) {
           db.run(
-            `INSERT INTO conflict_log (work_order_id, field, item_id, winner_mutation_id, loser_mutation_id, loser_node, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO conflict_log (work_order_id, field, item_id, winner_mutation_id, loser_mutation_id, loser_node, winner_hlc, loser_hlc, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               c.workOrderId,
               c.field,
@@ -42,6 +61,8 @@ export function createSqliteSyncStore(db: SqlDb, nowMs: () => number): SyncStore
               c.winnerMutationId,
               c.loserMutationId,
               c.loserNode,
+              hlcOf(c.winnerMutationId),
+              hlcOf(c.loserMutationId),
               nowMs(),
             ],
           );

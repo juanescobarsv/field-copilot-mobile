@@ -11,7 +11,7 @@ export interface Violation {
 
 export async function waitForHydration(page: Page): Promise<void> {
   await page.waitForFunction(() => {
-    const tabs = document.querySelector('[role="tablist"]');
+    const tabs = document.querySelector('[role="tablist"], [role="heading"]');
     return !!tabs && Object.keys(tabs).some((key) => key.startsWith("__reactFiber"));
   });
 }

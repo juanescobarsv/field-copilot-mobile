@@ -31,6 +31,8 @@ CREATE TABLE IF NOT EXISTS conflict_log (
   winner_mutation_id TEXT NOT NULL,
   loser_mutation_id TEXT NOT NULL,
   loser_node TEXT NOT NULL,
+  winner_hlc TEXT,
+  loser_hlc TEXT,
   created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS meta (
@@ -41,6 +43,12 @@ CREATE TABLE IF NOT EXISTS meta (
 
 export function migrate(db: SqlDb): void {
   db.exec(SCHEMA);
+  const columns = db
+    .all("PRAGMA table_info(conflict_log)")
+    .map((r) => String((r as { name: string }).name));
+  for (const column of ["winner_hlc", "loser_hlc"]) {
+    if (!columns.includes(column)) db.exec(`ALTER TABLE conflict_log ADD COLUMN ${column} TEXT`);
+  }
 }
 
 const WorkOrderRow = z.object({
