@@ -15,6 +15,7 @@ The GIF above is an 8 s slideshow of the four screenshots below (light and dark,
 - **Key capabilities:** streamed field extraction with confidence and evidence; offline edit queue in SQLite; per-field last-writer-wins merge on a hybrid logical clock; Sync log that shows both values of a conflict; light and dark themes.
 - **Tech stack:** TypeScript, Expo SDK 58, Expo Router, expo-sqlite, Zustand, Fastify, WebSocket (ws), NDJSON streaming, Postgres 18, Zod, structured outputs with schema repair, Vitest, Jest, fast-check, Playwright, axe-core, Maestro (flows committed, not run), Vercel, Neon.
 - **Results (measured, 2026-12-02, one Apple M4 Pro laptop):** held-out extraction exact match 0.850 (17/20 cases) with 0/4 injection attempts followed; offline exactly-once property run in CI reports `exactly_once` equal to `edits` on every seed checked (for example 756 of 756); Lighthouse accessibility 100 in 5 of 5 runs; web export 492,543 B gzip JS; end-of-dictation to done p95 5983 ms with the local `claude-cli` provider (3 runs of 30). Details and limits: [docs/metrics.md](docs/metrics.md), [docs/evals.md](docs/evals.md).
+- **Public demo mode:** `PUBLIC_DEMO=1` makes the API read-only and replay-only: recorded data, no live model calls, no database writes. See [Public demo mode](#public-demo-mode).
 - **Status and version:** v1.0.0, 2026-12-02.
 - **Data:** Synthetic. 12 seeded work orders, 60 synthetic transcripts, recorded transcript fixtures. No real technician speech.
 - **Where to look:** [Case study](docs/case-study.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions/00-plan.md) · [Build log](docs/build-log/00-plan.md) · [Evals](docs/evals.md) · [Metrics](docs/metrics.md)
@@ -167,6 +168,16 @@ pnpm --filter @field/mobile exec expo start --web
 pnpm test:e2e --project demo          # flows 1 and 2 over NDJSON
 ```
 
+## Public demo mode
+
+`PUBLIC_DEMO=1` (default `0`) prepares the deployment for public access. It is read-only and replays recorded data; it does not run anything live.
+
+- Every route not on a small read allowlist returns 403 `{"error":"demo_read_only"}`. That includes `POST /api/sync` and the `/ws/extract` WebSocket.
+- `POST /api/extract/stream` replays the recorded extraction for the two bundled sample transcripts. An unknown input gets a message that the demo replays recorded examples. No LLM, Anthropic, `claude-cli`, GitHub or other external call is made.
+- The web client shows the banner "Public demo: read-only, recorded data" and never pushes edits. Edits stay on the device.
+- Request bodies are capped, each IP is rate limited per route (in memory, per instance), and errors expose no stack traces or connection details.
+- The database role for the demo should be SELECT-only. Owner steps: [docs/publish-demo.md](docs/publish-demo.md). Design and the list of mutating entry points: [ADR](docs/decisions/public-demo.md).
+
 ## Web demo deployment
 
 The web export is static; one Node function (`api/index.mjs`) wraps the Fastify HTTP routes. The web build always uses the `http-ndjson` transport, and `DEMO_MODE=true` forces the replay provider, so no model key or live call is involved.
@@ -180,7 +191,7 @@ Screenshots of the deployed capture and records screens (light and dark) are in 
 
 ### Security note
 
-`/api/sync` and `/api/extract/stream` have no authentication and no rate limit. The only protection on the demo is Vercel Deployment Protection, so keep it ON. The deployed function refuses to start on Vercel unless `DEMO_MODE=true`, and the budget guard (`DAILY_BUDGET_USD`) caps live-provider spend for local runs. Before any public deployment, add per-user auth and a rate limit. The web build sends `X-Content-Type-Options: nosniff` and `frame-ancestors 'none'`.
+`/api/sync` and `/api/extract/stream` have no authentication and no rate limit. The only protection on the demo is Vercel Deployment Protection, so keep it ON. The deployed function refuses to start on Vercel unless `DEMO_MODE=true`, and the budget guard (`DAILY_BUDGET_USD`) caps live-provider spend for local runs. For a public deployment use [Public demo mode](#public-demo-mode); the full app still has no auth. The web build sends `X-Content-Type-Options: nosniff` and `frame-ancestors 'none'`.
 
 Not run on a native simulator. Maestro flows are in `apps/mobile/maestro` and documented in [docs/testing-mobile.md](docs/testing-mobile.md). There is no single `pnpm demo` command.
 
@@ -196,7 +207,7 @@ All transcripts are labelled "Transcript fixture"; no speech-to-text API runs.
 
 ## Trade-offs and what I would do next
 
-- No authentication and no rate limit on `/api/sync` and `/api/extract/stream`. Deployment Protection is the only guard. Add per-user auth and a rate limiter before any public deployment.
+- No authentication and no rate limit on `/api/sync` and `/api/extract/stream`. Deployment Protection is the only guard for the full app. Public demo mode (`PUBLIC_DEMO=1`) covers a public deployment; per-user auth is still not built.
 - Dictation in the demo and CI uses recorded transcript fixtures, labelled in the UI. Real dictation is on-device and was not exercised on a device.
 - Maestro flows are committed and validated by a source test but were never run. Native cold start is unmeasured.
 - Offline correctness is property-tested at the sync layer. Two browser profiles are covered by e2e flow 2 in CI, not by a device test.

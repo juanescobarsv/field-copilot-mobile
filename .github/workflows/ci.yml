@@ -75,6 +75,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @field/e2e exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+      - run: pnpm --filter @field/e2e test:e2e:public-demo
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

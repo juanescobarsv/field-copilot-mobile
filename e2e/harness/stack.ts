@@ -56,7 +56,7 @@ async function proxyToApi(req: IncomingMessage, res: ServerResponse, apiUrl: str
 
 export function serveDist(dir: string, apiUrl?: string): Promise<Server> {
   const server = createServer((req, res) => {
-    if (apiUrl && req.url?.startsWith("/api/")) {
+    if (apiUrl && (req.url?.startsWith("/api/") || req.url === "/health")) {
       proxyToApi(req, res, apiUrl).catch(() => res.writeHead(502).end());
       return;
     }
@@ -136,6 +136,7 @@ export async function startStack(): Promise<Stack> {
       LOG_LEVEL: "silent",
       DEMO_MODE: "true",
       AI_PROVIDER: "replay",
+      ...(process.env.E2E_PUBLIC_DEMO === "1" ? { PUBLIC_DEMO: "1" } : {}),
     };
     run(["--filter", "@field/api", "db:migrate"], env);
     run(["--filter", "@field/api", "db:seed"], env);

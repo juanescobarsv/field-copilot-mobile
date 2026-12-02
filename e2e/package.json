@@ -6,7 +6,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:public-demo": "E2E_PUBLIC_DEMO=1 playwright test"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.0",
