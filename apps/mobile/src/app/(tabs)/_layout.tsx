@@ -1,0 +1,24 @@
+import { Tabs } from "expo-router";
+import { useTheme } from "../../theme";
+import { fonts } from "../../tokens";
+
+export default function TabsLayout() {
+  const { colors } = useTheme();
+  return (
+    <Tabs
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.surface },
+        headerTintColor: colors.text,
+        headerTitleStyle: { fontFamily: fonts.sansMedium },
+        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.text2,
+        tabBarLabelStyle: { fontFamily: fonts.sansMedium },
+      }}
+    >
+      <Tabs.Screen name="index" options={{ title: "Capture" }} />
+      <Tabs.Screen name="records" options={{ title: "Records" }} />
+      <Tabs.Screen name="sync-log" options={{ title: "Sync log" }} />
+    </Tabs>
+  );
+}
