@@ -9,17 +9,21 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
+    "db:migrate": "tsx src/db/cli.ts migrate",
+    "db:seed": "tsx src/db/cli.ts seed",
     "test": "vitest run --coverage"
   },
   "dependencies": {
     "@fastify/websocket": "^11.3.7",
     "@field/shared": "workspace:*",
     "fastify": "^5.12.8",
+    "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10",
     "@types/node": "^22",
+    "@types/pg": "^8.23.1",
     "@types/ws": "latest",
     "@vitest/coverage-v8": "latest",
     "eslint": "^10",

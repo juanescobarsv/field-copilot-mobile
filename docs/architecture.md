@@ -77,11 +77,11 @@ Fastify pino logs in JSON with a request id; extraction sessions log `extract.do
 
 ## Testing
 
-| Layer | Tool | Where |
-|---|---|---|
-| HLC, merge, schemas | Vitest + fast-check | packages/shared |
-| Providers, extraction, evals | Vitest (fake and replay) | packages/ai |
-| Routes, sync, budget, ws | Vitest + real Postgres | apps/api |
-| Store, outbox, components | jest-expo + Testing Library; node:sqlite adapter | apps/mobile |
-| Flows 1 to 3, axe light and dark | Playwright on web export | e2e/ |
-| Native flows | Maestro YAML (committed; run only if the CLI exists) | apps/mobile/maestro |
+| Layer                            | Tool                                                 | Where               |
+| -------------------------------- | ---------------------------------------------------- | ------------------- |
+| HLC, merge, schemas              | Vitest + fast-check                                  | packages/shared     |
+| Providers, extraction, evals     | Vitest (fake and replay)                             | packages/ai         |
+| Routes, sync, budget, ws         | Vitest + real Postgres                               | apps/api            |
+| Store, outbox, components        | jest-expo + Testing Library; node:sqlite adapter     | apps/mobile         |
+| Flows 1 to 3, axe light and dark | Playwright on web export                             | e2e/                |
+| Native flows                     | Maestro YAML (committed; run only if the CLI exists) | apps/mobile/maestro |

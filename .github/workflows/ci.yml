@@ -6,13 +6,39 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: field
+          POSTGRES_PASSWORD: ${{ github.run_id }}
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U field" --health-interval 3s --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://field:${{ github.run_id }}@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: lts/*, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      - run: pnpm format
+      - name: No calendar date literals in tests
+        run: |
+          rc=0
+          grep -rEn --include='*.test.ts' --include='*.test.tsx' --exclude-dir=node_modules --exclude-dir=.git '20[0-9]{2}-[0-9]{2}-[0-9]{2}' . || rc=$?
+          test "$rc" -eq 1
+      - name: Secret pattern scan
+        run: |
+          rc=0
+          grep -rEn --exclude=pnpm-lock.yaml --exclude-dir=.github --exclude-dir=node_modules --exclude-dir=.git -e 'AKIA[0-9A-Z]{16}' -e 'gh[pousr]_[A-Za-z0-9]{36}' -e 'sk-[A-Za-z0-9]{32,}' -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' . || rc=$?
+          test "$rc" -eq 1
       - run: pnpm typecheck
       - run: pnpm lint
+      - run: pnpm --filter @field/api db:migrate
+      - run: pnpm --filter @field/api db:seed
       - run: pnpm test
       - run: pnpm build

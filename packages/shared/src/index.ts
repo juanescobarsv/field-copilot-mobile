@@ -1,3 +1,4 @@
+export * from "./clock.js";
 export * from "./hlc.js";
 export * from "./work-order.js";
 export * from "./mutation.js";

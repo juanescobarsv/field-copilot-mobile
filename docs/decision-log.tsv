@@ -1,4 +1,5 @@
 timestamp	phase	decision	why	evidence	result
 2026-12-02T00:39:04Z	scaffold	monorepo Expo+Fastify+shared	PRD scope, simplicity rule	docs/decisions/00-scaffold.md	ok
 2026-12-02T01:30:00Z	plan	18-task DAG in 7 waves; ADRs P-1..P-12	PRD must-haves, 400-line cap, self-critique	docs/plan.md; docs/decisions/00-plan.md	ok
+2026-12-02T02:00:00Z	t01a	migrations as plain SQL files with advisory-lock runner; per-test throwaway database	no ORM, isolated tests	apps/api/src/db/migrate.ts	ok
 2026-12-02T03:00:00Z	T02	per-node register, conflicts derived from state	order-dependent incremental conflicts fail determinism	docs/decisions/t02.md	ok
