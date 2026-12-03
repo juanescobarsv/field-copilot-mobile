@@ -2,7 +2,7 @@
 
 Nothing here has been run. The agent that wrote it cannot and did not touch Vercel, Neon, repository visibility or GitHub settings.
 
-`CLAUDE.md` says Deployment Protection stays ON. Making the demo public reverses that. Decide it yourself and update `CLAUDE.md` first.
+The repository and the demo are now public (https://field-copilot-mobile.vercel.app); this runbook records how the public demo was set up.
 
 ## 1. Read-only database role (Neon)
 
@@ -60,4 +60,4 @@ Open the site: the banner "Public demo: read-only, recorded data" must show.
 
 ## 5. Protection
 
-Only after the checks above, and your own decision: turn off Deployment Protection for production in the Vercel project settings. The repository stays private; the demo does not need it public.
+Done: Deployment Protection is off for production and the repository is public.

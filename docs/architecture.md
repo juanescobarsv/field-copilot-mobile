@@ -69,7 +69,7 @@ Scalar field: the higher HLC wins (last writer wins). List field: each element i
 
 ## Deployment (P-5, P-6)
 
-Vercel project with Deployment Protection on. Static Expo web export plus one Node function that wraps the Fastify app (HTTP routes only). Vercel functions cannot hold WebSockets, so the deployed demo streams the same frames as NDJSON over one HTTP response, driven by a recorded transcript fixture. `AI_PROVIDER=replay`, Neon Postgres. COOP and COEP headers are set so expo-sqlite (wasm) runs on web. Locally and in CI, the WebSocket path is the default.
+Vercel project, public read-only demo (`PUBLIC_DEMO=1`). Static Expo web export plus one Node function that wraps the Fastify app (HTTP routes only). Vercel functions cannot hold WebSockets, so the deployed demo streams the same frames as NDJSON over one HTTP response, driven by a recorded transcript fixture. `AI_PROVIDER=replay`, Neon Postgres. COOP and COEP headers are set so expo-sqlite (wasm) runs on web. Locally and in CI, the WebSocket path is the default.
 
 ## Observability
 

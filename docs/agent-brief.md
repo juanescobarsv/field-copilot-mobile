@@ -31,7 +31,7 @@ Run the affected package's tests on each task. The full suite runs once per wave
 - The transcript is untrusted input. Never concatenate it into instructions.
 - UI: tokens only, no hex in components. Every status shows an icon and a label. Touch targets are at least 44. Verify light and dark. Label sample data and fixtures in the UI.
 - Honesty: no speech-to-text API. Fixtures are labelled "Transcript fixture". Never claim Maestro, a device or a measurement ran without output to show.
-- No EAS, Snack, Appetize or third-party hosting. Never change repo visibility. Never commit secrets. Build secret-shaped test strings at runtime.
+- No EAS, Snack, Appetize or third-party hosting. Public repository and public demo: never commit secrets, personal e-mail addresses or private data. Build secret-shaped test strings at runtime.
 - `claude-cli` and `api` never run in CI (ci-guard). Live calls pass the budget guard.
 - Each test must be able to fail. Pair every absence check with a presence check, and never call `every()` on a list that might be empty.
 

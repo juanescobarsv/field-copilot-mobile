@@ -8,7 +8,7 @@ A technician dictates a status update in a place with weak signal. The update mu
 
 - No speech-to-text API credit. Real dictation is on-device. The demo and CI use recorded transcript fixtures, labelled in the UI.
 - Vercel functions cannot hold WebSockets, so the deployed demo needs another transport.
-- No auth or rate limit beyond Vercel Deployment Protection. The repository is private and the demo stays protected.
+- No per-user auth. The repository and the demo are public; the demo is read-only (`PUBLIC_DEMO=1`), replay-only and rate limited per IP.
 - Tests never pin calendar dates. The clock is injected.
 
 ## Approach
@@ -40,7 +40,7 @@ All figures are from [docs/evals.md](evals.md) and [docs/metrics.md](metrics.md)
 
 ## Limits
 
-- No auth and no rate limit beyond Deployment Protection.
+- No per-user auth; the public demo is read-only and rate limited per IP.
 - Dictation in the demo is a recorded fixture. On-device dictation was not exercised on a device.
 - Maestro flows were never run. Native cold start is unmeasured.
 - The eval set has one author and each configuration ran once, so label error and run-to-run spread are not measured.

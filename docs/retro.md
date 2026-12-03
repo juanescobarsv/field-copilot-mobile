@@ -1,6 +1,6 @@
 # Retro: field-copilot-mobile v1.0.0
 
-Shipped 2026-12-02. Private repo. Protected demo on Vercel with Deployment Protection on. Evidence: README "Built with agents", docs/decision-log.tsv, docs/metrics.md, docs/evals.md.
+Shipped 2026-12-02. Now a public repo with a public read-only demo (it shipped private with Deployment Protection on). Evidence: README "Built with agents", docs/decision-log.tsv, docs/metrics.md, docs/evals.md.
 
 ## What worked
 

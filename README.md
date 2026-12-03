@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/juanescobarSV/field-copilot-mobile/actions/workflows/ci.yml/badge.svg) ![version](https://img.shields.io/badge/version-v1.0.0-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
-> This repository is private. The live demo at https://field-copilot-mobile.vercel.app is behind Vercel Deployment Protection, so it asks for a Vercel login. The screenshots below show it. The CI badge only renders for people with repository access.
+> Public repository. Live demo: https://field-copilot-mobile.vercel.app (public, read-only demo of recorded data, no live AI calls; the app shows the banner "Public demo: read-only, recorded data"). The screenshots below show it.
 
 ![Demo slideshow: capture screen and records list in light and dark themes, built from screenshots](docs/demo.gif)
 
@@ -185,13 +185,13 @@ The web export is static; one Node function (`api/index.mjs`) wraps the Fastify 
 1. Create a Neon database and set its connection string (with `sslmode=require`) as `DATABASE_URL` in Vercel.
 2. Run `DATABASE_URL=<neon url> pnpm --filter @field/api db:migrate && pnpm --filter @field/api db:seed` once. Both are idempotent.
 3. Set `DEMO_MODE=true` and `AI_PROVIDER=replay` in Vercel, then deploy.
-4. Keep Deployment Protection ON. An anonymous `curl -I` must get 401 or a redirect to Vercel login; check `/health` (`db:"ok"`) from an authenticated session.
+4. The deployment is public (Deployment Protection off) and runs with `PUBLIC_DEMO=1`. Check `/health` (`db:"ok"`) and that a POST to `/api/sync` returns 403 `demo_read_only`.
 
-Screenshots of the deployed capture and records screens (light and dark) are in `docs/screenshots`. Authenticated smoke tests use `vercel curl <path> --deployment <url>`; do not create a protection bypass secret.
+Screenshots of the deployed capture and records screens (light and dark) are in `docs/screenshots`. Smoke tests hit the public URL directly.
 
 ### Security note
 
-`/api/sync` and `/api/extract/stream` have no authentication and no rate limit. The only protection on the demo is Vercel Deployment Protection, so keep it ON. The deployed function refuses to start on Vercel unless `DEMO_MODE=true`, and the budget guard (`DAILY_BUDGET_USD`) caps live-provider spend for local runs. For a public deployment use [Public demo mode](#public-demo-mode); the full app still has no auth. The web build sends `X-Content-Type-Options: nosniff` and `frame-ancestors 'none'`.
+`/api/sync` and `/api/extract/stream` have no authentication and no rate limit. The public demo is protected by Public demo mode (`PUBLIC_DEMO=1`): read-only, replay-only, rate limited per IP. The deployed function refuses to start on Vercel unless `DEMO_MODE=true`, and the budget guard (`DAILY_BUDGET_USD`) caps live-provider spend for local runs. For a public deployment use [Public demo mode](#public-demo-mode); the full app still has no auth. The web build sends `X-Content-Type-Options: nosniff` and `frame-ancestors 'none'`.
 
 Not run on a native simulator. Maestro flows are in `apps/mobile/maestro` and documented in [docs/testing-mobile.md](docs/testing-mobile.md). There is no single `pnpm demo` command.
 
@@ -207,7 +207,7 @@ All transcripts are labelled "Transcript fixture"; no speech-to-text API runs.
 
 ## Trade-offs and what I would do next
 
-- No authentication and no rate limit on `/api/sync` and `/api/extract/stream`. Deployment Protection is the only guard for the full app. Public demo mode (`PUBLIC_DEMO=1`) covers a public deployment; per-user auth is still not built.
+- No authentication and no rate limit on `/api/sync` and `/api/extract/stream`. Public demo mode (`PUBLIC_DEMO=1`) is the guard for the public deployment; per-user auth is still not built.
 - Dictation in the demo and CI uses recorded transcript fixtures, labelled in the UI. Real dictation is on-device and was not exercised on a device.
 - Maestro flows are committed and validated by a source test but were never run. Native cold start is unmeasured.
 - Offline correctness is property-tested at the sync layer. Two browser profiles are covered by e2e flow 2 in CI, not by a device test.
@@ -225,11 +225,16 @@ The written trail of every merged pull request is in [docs/pr-history.md](docs/p
 
 - GitHub: https://github.com/juanescobarSV
 - LinkedIn: https://www.linkedin.com/in/juanescobarsv/
-- Other projects (private repositories, synthetic data):
-  - churn-radar: churn risk scoring and plain-language questions over support tickets with hybrid retrieval and prompt-injection evals.
-  - teamboard-saas: multi-tenant kanban with Postgres row-level security, realtime sync and validated LLM drafts.
-  - pr-review-copilot: pull request reviewer built on the Claude Agent SDK and a custom MCP server.
-  - agent-orchestrator: multi-agent workflow engine with a Postgres queue, durable checkpoints and token budgets.
+- Other projects (all public):
+  - [agent-orchestrator](https://github.com/juanescobarsv/agent-orchestrator): multi-agent workflow engine with a Postgres queue, durable checkpoints and token budgets.
+  - [pr-review-copilot](https://github.com/juanescobarsv/pr-review-copilot): pull request reviewer built on the Claude Agent SDK and a custom MCP server.
+  - [churn-radar](https://github.com/juanescobarsv/churn-radar): churn risk scoring and plain-language questions over support tickets with hybrid retrieval and prompt-injection evals.
+  - https://github.com/juanescobarsv/mcp-gateway
+  - [teamboard-saas](https://github.com/juanescobarsv/teamboard-saas): multi-tenant kanban with Postgres row-level security, realtime sync and validated LLM drafts.
+  - https://github.com/juanescobarsv/storefront-fake-checkout
+  - https://github.com/juanescobarsv/validated-todo-list
+  - https://github.com/juanescobarsv/rick-and-morty-registry
+  - https://github.com/juanescobarsv/kanban-graphql-board
 
 ## License
 
