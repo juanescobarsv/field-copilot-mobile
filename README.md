@@ -215,6 +215,10 @@ All transcripts are labelled "Transcript fixture"; no speech-to-text API runs.
 - Lighthouse ran against a local server, not the deployed URL. LCP is slow because the SQLite wasm worker starts before the first text paints.
 - Next: auth and rate limiting, a second labeller for the eval set, a device run of the Maestro flows.
 
+## Pull request history
+
+The written trail of every merged pull request is in [docs/pr-history.md](docs/pr-history.md).
+
 ## Author
 
 **Juan Escobar**
