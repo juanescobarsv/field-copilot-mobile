@@ -1,5 +1,6 @@
 # Field Copilot (mobile)
 > Offline-first Expo (React Native) app that turns dictated field updates into structured work-order records. A Fastify WebSocket backend extracts fields into a Zod schema; edits queue locally in SQLite and sync with hybrid-logical-clock, per-field last-writer-wins conflict resolution.
+Portfolio with all projects: https://juanescobar.vercel.app
 - Stack: TypeScript, Expo Router, expo-sqlite, Zustand, Fastify, ws, Postgres, Zod, Vitest, fast-check, Playwright (Expo web build), Maestro (flows committed).
 - Status: v1.0.0 (2026-12-02). Data is synthetic. Public repository; live demo (read-only, recorded data): https://field-copilot-mobile.vercel.app. Maestro flows are committed but were never run; no device or simulator run.
 - Docs: README.md, docs/architecture.md, docs/decisions/, docs/evals.md, docs/metrics.md, docs/case-study.md.
