@@ -2,6 +2,8 @@
 
 ![CI](https://github.com/juanescobarSV/field-copilot-mobile/actions/workflows/ci.yml/badge.svg) ![version](https://img.shields.io/badge/version-v1.0.0-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
+> **Portfolio:** this is one of ten projects. Case studies, architecture diagrams and proof for all of them: https://juanescobar.vercel.app
+
 > Public repository. Live demo: https://field-copilot-mobile.vercel.app (public, read-only demo of recorded data, no live AI calls; the app shows the banner "Public demo: read-only, recorded data"). The screenshots below show it.
 
 ![Demo slideshow: capture screen and records list in light and dark themes, built from screenshots](docs/demo.gif)
@@ -223,6 +225,7 @@ The written trail of every merged pull request is in [docs/pr-history.md](docs/p
 
 **Juan Escobar**
 
+- Portfolio: https://juanescobar.vercel.app
 - GitHub: https://github.com/juanescobarSV
 - LinkedIn: https://www.linkedin.com/in/juanescobarsv/
 - Other projects (all public):
