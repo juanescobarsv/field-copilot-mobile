@@ -16,7 +16,7 @@
     "@field/ai": "workspace:*",
     "@field/api": "workspace:*",
     "@field/shared": "workspace:*",
-    "@playwright/test": "^1.57.0",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^22.20.7",
     "eslint": "^10",
     "tsx": "4.23.15",
