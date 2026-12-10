@@ -42,7 +42,7 @@
   "devDependencies": {
     "gifenc": "1.0.3",
     "pngjs": "7.0.0",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "turbo": "latest"
   }
 }

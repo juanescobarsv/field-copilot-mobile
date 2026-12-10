@@ -23,7 +23,7 @@
     "eval": "tsx evals/run.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.15.0",
+    "@anthropic-ai/sdk": "^1.17.0",
     "@field/shared": "workspace:*",
     "zod": "^4.6.7"
   },

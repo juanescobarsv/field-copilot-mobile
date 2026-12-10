@@ -14,7 +14,7 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@fastify/websocket": "^11.3.7",
+    "@fastify/websocket": "^11.3.8",
     "@field/ai": "workspace:*",
     "@field/shared": "workspace:*",
     "fastify": "^5.12.8",
