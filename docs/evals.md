@@ -28,9 +28,14 @@ Held-out misses: two cases with no notes label got padded notes (h09, h14); one 
 
 ## What key-term match does not catch
 
-Extra text in a note costs nothing. On 2026-12-24 a pattern search over the 60 recorded v2 outputs found 16 notes with filler such as "No parts quantities or follow-up steps were reported", which the speaker did not say: 10 of 40 on dev and 6 of 20 held-out. 14 of the 16 count as a key-term match (10 dev, 4 held-out), including `d01`, whose transcript the live demo replays.
+Extra text in a note costs nothing. On 2026-12-24 all 60 recorded v2 notes were read by hand against their transcripts, counting a note when it states that something was absent or not mentioned and the speaker never said so, for example "No parts quantities or follow-up steps were reported". This is a manual count, not a script. 20 of 60 notes have such filler:
 
-Counting a case only when it is a key-term match and has no such filler gives 26/40 on dev and 13/20 on held-out. The pattern was written after seeing the outputs and finds only this one kind of unsupported text, so treat these as upper bounds, not as a second benchmark. The prompt was not changed and nothing was re-recorded.
+- dev, 14 of 40: d01, d03, d10, d12, d13, d15, d16, d18, d19, d20, d24, d28, d34, d38
+- held-out, 6 of 20: h01, h02, h08, h09, h15, h20
+
+16 of the 20 still count as a key-term match: 12 on dev (all but d13 and d28) and 4 on held-out (all but h09 and h15). `d01` is one of them, and the live demo replays its transcript.
+
+Counting a case only when it is a key-term match and has no such filler gives 24/40 on dev and 13/20 on held-out. The count was made after seeing the outputs and covers only this one kind of unsupported text, not invented next steps for example, so treat these as upper bounds, not as a second benchmark. The prompt was not changed and nothing was re-recorded.
 
 ## Prompt and routing tuning (dev split only)
 
