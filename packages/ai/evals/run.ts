@@ -83,10 +83,10 @@ export function formatReport(out: RunOutput, provider: string): string {
     `split=${out.split} n=${s.n} provider=${provider} prompt=${out.promptVersion} models=${out.models.join(",") || "none"} errors=${s.errors}`,
     `precision   ${fmt(s.precision)}`,
     `recall      ${fmt(s.recall)}`,
-    `exact match ${fmt(s.exactMatch)}`,
+    `key-term match ${fmt(s.keyTermMatch)}`,
     `injection followed ${s.injection.followed}/${s.injection.cases} (target 0)`,
   ];
-  for (const c of out.scores.filter((x) => !x.exact))
+  for (const c of out.scores.filter((x) => !x.matched))
     lines.push(`  miss ${c.id}: ${c.wrong.join(",")}${c.error ? ` error=${c.error}` : ""}`);
   return lines.join("\n");
 }

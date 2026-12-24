@@ -3,7 +3,7 @@ import { AppState, Platform } from "react-native";
 import { createHttpTransport, systemClock } from "@field/shared";
 import { resolveApiBase, type ApiEnv } from "./extraction/config";
 import { createAppModel, type AppModel } from "./app-model";
-import { demoStore, demoTransport, fetchPublicDemo } from "./demo";
+import { demoStore, demoTransport, fetchPublicDemo, HEALTH_RECHECK_TIMEOUT_MS } from "./demo";
 import { startSync } from "./sync/start-sync";
 
 function newId(): string {
@@ -22,23 +22,32 @@ export const apiEnv = (): ApiEnv => ({
   dev: __DEV__,
 });
 
-export async function bootApp(): Promise<{ model: AppModel; stop(): void; demo: boolean }> {
+export async function bootApp(): Promise<{ model: AppModel; stop(): void }> {
   const { openExpoDb } = await import("./db/expo-db");
   const db = await openExpoDb("field.db");
   const baseUrl = resolveApiBase(apiEnv());
-  const remote = createHttpTransport(baseUrl);
-  const demo = await fetchPublicDemo(baseUrl);
-  const demoRemote = demoTransport(remote);
+  const demo = {
+    isDemo: () => model.view.getState().demo,
+    enable: () => model.view.setState({ demo: true }),
+  };
+  const transport = demoTransport(createHttpTransport(baseUrl), demo);
   const model = createAppModel({
     db,
     clock: systemClock,
     newId,
-    remotePush: (mutations) => (demo ? demoRemote : remote).push(mutations),
+    remotePush: (mutations) => transport.push(mutations),
   });
+  const publicDemo = await fetchPublicDemo(baseUrl);
+  if (publicDemo) demo.enable();
+  if (publicDemo === null) {
+    void fetchPublicDemo(baseUrl, fetch, HEALTH_RECHECK_TIMEOUT_MS).then((late) => {
+      if (late) demo.enable();
+    });
+  }
   const sync = startSync({
-    store: demo ? demoStore(model.syncStore) : model.syncStore,
+    store: demoStore(model.syncStore, demo),
     baseUrl,
-    ...(demo ? { transport: demoRemote } : {}),
+    transport,
     netInfo: NetInfo,
     appState: AppState,
     timers: {
@@ -48,5 +57,5 @@ export async function bootApp(): Promise<{ model: AppModel; stop(): void; demo: 
     onEvent: model.onSyncEvent,
   });
   model.bindEngine(sync.engine);
-  return { model, stop: sync.stop, demo };
+  return { model, stop: sync.stop };
 }

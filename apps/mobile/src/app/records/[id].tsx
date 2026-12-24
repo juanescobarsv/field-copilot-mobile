@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { WorkOrderStatus } from "@field/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -17,7 +17,7 @@ import {
   StatusPill,
 } from "../../components";
 import { useTheme } from "../../theme";
-import { fonts } from "../../tokens";
+import { fonts, statusLabel } from "../../tokens";
 
 const DEMO = process.env.EXPO_PUBLIC_DEMO !== "0";
 
@@ -32,6 +32,7 @@ export default function RecordDetail() {
   const view = useView();
   const router = useRouter();
   const { colors } = useTheme();
+  const [simulation, setSimulation] = useState<string | null>(null);
   const order = orders.find((o) => o.id === id);
   useEffect(() => {
     if (id) model.markSeen(id);
@@ -78,7 +79,7 @@ export default function RecordDetail() {
               <StatusPill status={pill.status} label={pill.label} />
             </View>
           </View>
-          <Row label="Status" value={order.status} />
+          <Row label="Status" value={statusLabel(order.status)} />
           <Row label="Site" value={order.site} />
           <Row label="Asset" value={order.asset} />
         </Panel>
@@ -98,9 +99,23 @@ export default function RecordDetail() {
                 label="Simulate edit from device B"
                 variant="secondary"
                 onPress={() =>
-                  model.simulateDeviceB(order.id, nextStatus(order.status)).catch(() => {})
+                  model.simulateDeviceB(order.id, nextStatus(order.status)).then(
+                    () => setSimulation("Device B changed the status. The next sync merges it."),
+                    (e: unknown) =>
+                      setSimulation(
+                        `Device B edit not sent. ${e instanceof Error ? e.message : e}`,
+                      ),
+                  )
                 }
               />
+              {simulation ? (
+                <Text
+                  role="status"
+                  style={{ color: colors.text2, fontFamily: fonts.sans, fontSize: 12 }}
+                >
+                  {simulation}
+                </Text>
+              ) : null}
             </View>
           ) : null}
         </Panel>

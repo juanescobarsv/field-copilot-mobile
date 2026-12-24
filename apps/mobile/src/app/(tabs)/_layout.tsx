@@ -15,7 +15,10 @@ export default function TabsLayout() {
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.text2,
-        tabBarLabelStyle: { fontFamily: fonts.sansMedium },
+        tabBarIcon: () => null,
+        tabBarIconStyle: { display: "none" },
+        tabBarLabelPosition: "beside-icon",
+        tabBarLabelStyle: { fontFamily: fonts.sansMedium, fontSize: 14 },
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Capture", tabBarButtonTestID: "tab-capture" }} />

@@ -1,7 +1,7 @@
 import { Text, View } from "react-native";
 import { WorkOrderStatus } from "@field/shared";
 import { useTheme } from "../theme";
-import { fonts } from "../tokens";
+import { fonts, statusLabel } from "../tokens";
 import { Button } from "./Button";
 
 export function StatusChoice({ value, onChange }: { value: string; onChange(v: string): void }) {
@@ -15,7 +15,7 @@ export function StatusChoice({ value, onChange }: { value: string; onChange(v: s
         {WorkOrderStatus.options.map((s) => (
           <Button
             key={s}
-            label={s === value ? `✓ ${s}` : s}
+            label={s === value ? `✓ ${statusLabel(s)}` : statusLabel(s)}
             variant={s === value ? "primary" : "secondary"}
             onPress={() => onChange(s)}
           />

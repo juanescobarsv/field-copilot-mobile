@@ -16,7 +16,7 @@ const FIELDS = ["notes", "status", "title"];
 
 for (const scheme of ["light", "dark"] as const) {
   test.describe(`${scheme} theme`, () => {
-    test.use({ colorScheme: scheme });
+    test.use({ colorScheme: scheme, viewport: { width: 1440, height: 900 } });
 
     test("flow 1: play a fixture, edit, accept, record goes Pending then Synced", async ({
       page,
@@ -43,7 +43,8 @@ for (const scheme of ["light", "dark"] as const) {
       expect(doneAt).toBeGreaterThan(0);
       expect([...filled].sort()).toEqual(FIELDS);
 
-      await expect(page.getByText(/^Done in/)).toBeVisible();
+      await expect(page.getByText(/^Done in/)).toBeInViewport();
+      await expect(page.getByLabel("Title")).toBeInViewport();
       await expect(page.getByText(/^Confidence \d+%$/)).toHaveCount(FIELDS.length);
       await page.getByLabel("Title").fill(edited);
       await expect(page.getByText("Edited by you")).toBeVisible();

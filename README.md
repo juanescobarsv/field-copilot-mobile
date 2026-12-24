@@ -12,11 +12,11 @@ The GIF above is an 8 s slideshow of the four screenshots below (light and dark,
 
 ## At a glance
 
-- **What it is:** An Expo (React Native) app, with a web export, that turns a dictated field update into a structured work-order record and syncs offline edits with deterministic conflict resolution.
+- **What it is:** An Expo (React Native) app, with a web export, that extracts the title, status and notes of a work order from a dictated field update and syncs offline edits with deterministic conflict resolution.
 - **Problem it solves:** Technicians dictate updates with poor connectivity, and two devices can edit the same record while offline.
-- **Key capabilities:** streamed field extraction with confidence and evidence; offline edit queue in SQLite; per-field last-writer-wins merge on a hybrid logical clock; Sync log that shows both values of a conflict; light and dark themes.
-- **Tech stack:** TypeScript, Expo SDK 58, Expo Router, expo-sqlite, Zustand, Fastify, WebSocket (ws), NDJSON streaming, Postgres 18, Zod, structured outputs with schema repair, Vitest, Jest, fast-check, Playwright, axe-core, Maestro (flows committed, not run), Vercel, Neon.
-- **Results (measured, 2026-12-02, one Apple M4 Pro laptop):** held-out extraction exact match 0.850 (17/20 cases) with 0/4 injection attempts followed; offline exactly-once property run in CI reports `exactly_once` equal to `edits` on every seed checked (for example 756 of 756); Lighthouse accessibility 100 in 5 of 5 runs; web export 492,543 B gzip JS; end-of-dictation to done p95 5983 ms with the local `claude-cli` provider (3 runs of 30). Details and limits: [docs/metrics.md](docs/metrics.md), [docs/evals.md](docs/evals.md).
+- **Key capabilities:** field extraction with confidence and evidence, sent as frames over a stream once the model has answered; offline edit queue in SQLite; per-field last-writer-wins merge on a hybrid logical clock; Sync log that shows both values of a conflict; light and dark themes.
+- **Tech stack:** TypeScript, Expo SDK 58, Expo Router, expo-sqlite, Zustand, Fastify, WebSocket (ws, native client only), NDJSON streaming, Postgres 18, Zod, structured outputs with schema repair, Vitest, Jest, fast-check, Playwright, axe-core, Maestro (flows committed, not run), Vercel, Neon.
+- **Results (measured, 2026-12-02, one Apple M4 Pro laptop):** held-out extraction key-term match 0.850 (17/20 cases; it checks that required terms are present, not that nothing was added) with 0/4 injection attempts followed; offline exactly-once property run in CI reports `exactly_once` equal to `edits` on every seed checked (for example 756 of 756); Lighthouse accessibility 100 in 5 of 5 runs; web export 492,543 B gzip JS; end-of-dictation to done p95 5983 ms with the local `claude-cli` provider (3 runs of 30). Details and limits: [docs/metrics.md](docs/metrics.md), [docs/evals.md](docs/evals.md).
 - **Public demo mode:** `PUBLIC_DEMO=1` makes the API read-only and replay-only: recorded data, no live model calls, no database writes. See [Public demo mode](#public-demo-mode).
 - **Status and version:** v1.0.0, 2026-12-02.
 - **Data:** Synthetic. 12 seeded work orders, 60 synthetic transcripts, recorded transcript fixtures. No real technician speech.
@@ -32,7 +32,7 @@ Field work happens where the signal is weak. An update dictated in a basement pl
 
 ## Features
 
-- Capture a dictated update and watch fields stream in with a confidence meter and the transcript evidence for each value.
+- Capture a dictated update and get title, status and notes, each with a confidence meter and its transcript evidence. The server sends one frame per field after the full model response; the model output itself is not streamed. Parts and follow-ups are not extracted: dictated ones stay in the notes text.
 - Edit any extracted field. Edited fields lock against later model frames. Accept writes one mutation per changed field.
 - Work offline. Edits go to SQLite and an outbox in one transaction. An offline capture waits as "Queued for extraction".
 - Reconnect and sync. The outbox drains in order with stable mutation ids, so retries never double-apply.
@@ -44,8 +44,8 @@ Field work happens where the signal is weak. An update dictated in a basement pl
 
 Captured from the deployed demo on 2026-12-02 with a Playwright browser whose requests went through `vercel curl`.
 
-![Capture screen, light theme, with streamed fields, confidence meters and a labelled transcript fixture](docs/screenshots/capture-light.png)
-![Capture screen, dark theme, with streamed fields and confidence meters](docs/screenshots/capture-dark.png)
+![Capture screen, light theme, with extracted fields, confidence meters and a labelled transcript fixture](docs/screenshots/capture-light.png)
+![Capture screen, dark theme, with extracted fields and confidence meters](docs/screenshots/capture-dark.png)
 ![Records list, light theme, with search and a sync status pill on each record](docs/screenshots/records-light.png)
 ![Records list, dark theme, with search and a sync status pill on each record](docs/screenshots/records-dark.png)
 
@@ -73,7 +73,7 @@ flowchart LR
     BG["Budget guard"]
   end
   subgraph AI["packages/ai"]
-    PR["LlmProvider: replay | claude-cli | api"]
+    PR["LlmProvider: replay | claude-cli"]
     XT["extractFields: untrusted wrap, Zod, 1 repair turn"]
     EV["eval runner: dev / held-out, CI"]
   end
@@ -97,7 +97,7 @@ Key points. Full detail in [docs/architecture.md](docs/architecture.md).
 
 - One Zod schema set in `packages/shared` serves the app, the API and the property tests.
 - The merge is a pure function used by both device and server. fast-check proves convergence under any permutation and duplication of mutations.
-- Vercel functions cannot hold WebSockets, so the deployed demo streams the same frames as NDJSON over one HTTP response. Local runs and CI use WebSocket by default.
+- Vercel functions cannot hold WebSockets, so the deployed demo streams the same frames as NDJSON over one HTTP response. Every web build uses NDJSON, locally and in CI. Only the native app uses WebSocket, and it has not been run; the `/ws/extract` route is covered by API tests and the latency script.
 - A budget guard reserves a daily call slot in Postgres before each live model call. Replay never touches it.
 
 ## Key decisions: why X over Y
@@ -112,22 +112,22 @@ Key points. Full detail in [docs/architecture.md](docs/architecture.md).
 
 - App: Expo SDK 58, Expo Router, React Native, expo-sqlite (wasm on web), Zustand, expo-speech-recognition (on-device).
 - API: Fastify, ws, NDJSON streaming, pino logs, Postgres 18 (Neon when deployed), plain SQL migrations.
-- AI: provider abstraction (`replay`, `claude-cli`, `api`), Zod-validated structured output with one repair turn, untrusted-transcript wrapping, budget guard.
+- AI: provider abstraction (`replay`, `claude-cli`; an `api` adapter exists in `packages/ai` but the server passes it no key, so it cannot be used), Zod-validated structured output with one repair turn, untrusted-transcript wrapping, budget guard.
 - Testing: Vitest, Jest, fast-check, Playwright with axe-core, Maestro flows (committed, not run).
 - Infra: pnpm and Turborepo monorepo, GitHub Actions, docker compose, Vercel.
 
 ## Quality
 
-| Metric                                                                          | Value (from real runs)                                                                                  |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Unit tests                                                                      | shared 34, ai 49, metrics 8, api 57, mobile 99 (CI run 46828733555 on main, 2026-12-02)                 |
-| e2e                                                                             | 21 of 21 Playwright tests (chromium and demo projects) in CI run 46828733555 on main, 2026-12-02        |
-| Eval, held-out (n=20, replay of recorded `claude-haiku-5-5` output, 2026-12-02) | precision 0.948, recall 0.982, exact match 0.850 (Wilson 95% CI 0.640 to 0.948), injection followed 0/4 |
-| Lighthouse (n=5, local server, slow-4G simulation)                              | accessibility 100, best practices 96, SEO 100, performance 56 to 69, LCP about 12.7 s                   |
-| axe                                                                             | no serious or critical violations on 3 routes in light and dark; 1 moderate `region` each               |
-| Latency, end to done, p95                                                       | replay 0.54 ms (server only); `claude-cli` 5983 ms (3 x 30 sessions)                                    |
-| Cost per request                                                                | Not measured. The model ran through a local subscription CLI, not a priced API.                         |
-| Native cold start                                                               | Unmeasured. No simulator run.                                                                           |
+| Metric                                                                          | Value (from real runs)                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit tests                                                                      | shared 34, ai 49, metrics 8, api 73, mobile 110: 274 in total (local run on a clean clone, 2026-12-24)                                                                                                                                                                                                  |
+| e2e                                                                             | 24 of 24 Playwright tests: 21 in the chromium and demo projects, 3 in public-demo (local run on a clean clone, 2026-12-24)                                                                                                                                                                              |
+| Eval, held-out (n=20, replay of recorded `claude-haiku-5-5` output, 2026-12-02) | precision 0.948, recall 0.982, key-term match 0.850 (Wilson 95% CI 0.640 to 0.948), injection followed 0/4. 6 of the 20 notes add filler the speaker did not say, and key-term match does not penalise it ([details](docs/evals.md#what-key-term-match-does-not-catch)) |
+| Lighthouse (n=5, local server, slow-4G simulation)                              | accessibility 100, best practices 96, SEO 100, performance 56 to 69, LCP about 12.7 s                                                                                                                                                                                   |
+| axe                                                                             | no serious or critical violations on 3 routes in light and dark; 1 moderate `region` each                                                                                                                                                                               |
+| Latency, end to done, p95                                                       | replay 0.54 ms (server only); `claude-cli` 5983 ms (3 x 30 sessions)                                                                                                                                                                                                    |
+| Cost per request                                                                | Not measured. The model ran through a local subscription CLI, not a priced API.                                                                                                                                                                                         |
+| Native cold start                                                               | Unmeasured. No simulator run.                                                                                                                                                                                                                                           |
 
 Reproduce: tests `pnpm test`; e2e `pnpm test:e2e`; eval `pnpm --filter @field/ai eval --split heldout --provider replay`; latency `pnpm --filter @field/metrics latency --provider <replay|claude-cli>`; bundle size, axe and cold start `pnpm --filter @field/metrics app` (needs a migrated `DATABASE_URL`); Lighthouse was run by hand with Lighthouse CLI 13.6.0 and has no script, settings in [docs/metrics.md](docs/metrics.md#lighthouse-web-export). Nothing in this table was run on a device or simulator; the Maestro flows were never run.
 
@@ -139,7 +139,9 @@ Claude agents built this repository through a factory workflow: an orchestrator 
 
 - 21 merged pull requests, one per task (squash).
 - 13 reviewer comments carried a `VERDICT: FAIL` across 10 of the 21 PRs. Each was fixed and re-reviewed before merge. Reviewers ran the code and planted bugs to show tests can fail.
-- Decision log: 27 rows in [docs/decision-log.tsv](docs/decision-log.tsv). One ADR file per task in [docs/decisions](docs/decisions). One build-log file per task in [docs/build-log](docs/build-log).
+- Decision log: 28 rows in [docs/decision-log.tsv](docs/decision-log.tsv). One ADR file per task in [docs/decisions](docs/decisions). One build-log file per task in [docs/build-log](docs/build-log).
+
+The PR numbers below are from the original repository, whose history was rebuilt before publishing, so they do not match pull requests on GitHub. [docs/pr-history.md](docs/pr-history.md) lists each one.
 
 FAIL verdicts that caught real problems:
 
@@ -161,14 +163,30 @@ Needs Docker and Node 22.13 or newer. No API keys: the API uses recorded replay 
 
 ```bash
 cp .env.example .env
-docker compose up -d db
+docker compose up -d --wait db
 pnpm install
-pnpm --filter @field/api db:migrate && pnpm --filter @field/api db:seed
 pnpm build
-pnpm --filter @field/api dev          # API on :8787
-pnpm --filter @field/mobile exec expo start --web
-pnpm test:e2e --project demo          # flows 1 and 2 over NDJSON
+pnpm --filter @field/api db:migrate && pnpm --filter @field/api db:seed
 ```
+
+Then start the API and the web app, each in its own terminal (both keep running):
+
+```bash
+pnpm --filter @field/api dev                        # API on :8787
+```
+
+```bash
+pnpm --filter @field/mobile exec expo start --web   # app on :8081, forwards /api and /health to the API
+```
+
+Optional, flows 1 and 2 in a browser (uses its own temporary database and ports):
+
+```bash
+pnpm --filter @field/e2e exec playwright install chromium
+pnpm test:e2e --project demo
+```
+
+CI runs these setup steps on a fresh checkout with `scripts/quickstart-smoke.sh`.
 
 ## Public demo mode
 
@@ -193,15 +211,17 @@ Screenshots of the deployed capture and records screens (light and dark) are in 
 
 ### Security note
 
-`/api/sync` and `/api/extract/stream` have no authentication and no rate limit. The public demo is protected by Public demo mode (`PUBLIC_DEMO=1`): read-only, replay-only, rate limited per IP. The deployed function refuses to start on Vercel unless `DEMO_MODE=true`, and the budget guard (`DAILY_BUDGET_USD`) caps live-provider spend for local runs. For a public deployment use [Public demo mode](#public-demo-mode); the full app still has no auth. The web build sends `X-Content-Type-Options: nosniff` and `frame-ancestors 'none'`.
+Outside public demo mode, `/api/sync` and `/api/extract/stream` have no authentication and no rate limit. The public demo is protected by Public demo mode (`PUBLIC_DEMO=1`): read-only, replay-only, rate limited per IP. The deployed function refuses to start on Vercel unless `DEMO_MODE=true`, and the budget guard (`DAILY_BUDGET_USD`) caps live-provider spend for local runs. For a public deployment use [Public demo mode](#public-demo-mode); the full app still has no auth. The web build sends `X-Content-Type-Options: nosniff` and `frame-ancestors 'none'`.
 
 Not run on a native simulator. Maestro flows are in `apps/mobile/maestro` and documented in [docs/testing-mobile.md](docs/testing-mobile.md). There is no single `pnpm demo` command.
 
 ## 60-second demo script
 
+Run this on a local stack. On the public demo only steps 1 and 3 work, and Accept leaves the record Pending: the server refuses writes, so nothing syncs and no conflict can appear.
+
 All transcripts are labelled "Transcript fixture"; no speech-to-text API runs.
 
-1. (0:00) Capture tab: play "Condenser fan motor". Fields stream in with confidence meters.
+1. (0:00) Capture tab: play "Condenser fan motor". Fields appear with confidence meters.
 2. (0:15) Edit the title; "Edited by you" appears. Press Accept. The record shows Pending, then Synced.
 3. (0:30) Records tab: open a record, switch Offline mode on, change its status.
 4. (0:40) In a second browser profile, change the same record's status and let it sync.
@@ -209,13 +229,14 @@ All transcripts are labelled "Transcript fixture"; no speech-to-text API runs.
 
 ## Trade-offs and what I would do next
 
-- No authentication and no rate limit on `/api/sync` and `/api/extract/stream`. Public demo mode (`PUBLIC_DEMO=1`) is the guard for the public deployment; per-user auth is still not built.
+- Outside public demo mode there is no authentication and no rate limit on `/api/sync` and `/api/extract/stream`. Public demo mode (`PUBLIC_DEMO=1`) is the guard for the public deployment; per-user auth is still not built.
 - Dictation in the demo and CI uses recorded transcript fixtures, labelled in the UI. Real dictation is on-device and was not exercised on a device.
 - Maestro flows are committed and validated by a source test but were never run. Native cold start is unmeasured.
 - Offline correctness is property-tested at the sync layer. Two browser profiles are covered by e2e flow 2 in CI, not by a device test.
-- Extraction latency with a live model (about 4.3 s p50) is one afternoon's sample. The `api` provider was not measured.
+- Extraction latency with a live model (about 4.3 s p50) is one afternoon's sample. The `api` adapter is not wired to the server and was never run.
 - Lighthouse ran against a local server, not the deployed URL. LCP is slow because the SQLite wasm worker starts before the first text paints.
-- Next: auth and rate limiting, a second labeller for the eval set, a device run of the Maestro flows.
+- The conflict flow cannot be seen on the public demo, because it needs two devices writing to the server.
+- Next: extraction of parts and follow-ups, a check for unsupported text in notes, auth and rate limiting, a second labeller for the eval set, a device run of the Maestro flows.
 
 ## Pull request history
 

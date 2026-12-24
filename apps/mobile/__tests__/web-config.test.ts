@@ -16,6 +16,20 @@ function globalHeaders(): Map<string, string> {
   return new Map((rule?.headers ?? []).map((h) => [h.key.toLowerCase(), h.value]));
 }
 
+describe("vercel.json routes", () => {
+  it("serves deep links: clean URLs and a page for /records/:id", () => {
+    const config = JSON.parse(readFileSync(path.join(root, "vercel.json"), "utf8")) as {
+      cleanUrls?: boolean;
+      rewrites: { source: string; destination: string }[];
+    };
+    expect(config.cleanUrls).toBe(true);
+    expect(config.rewrites).toContainEqual({
+      source: "/records/:id",
+      destination: "/record-detail",
+    });
+  });
+});
+
 describe("vercel.json headers", () => {
   it("keeps cross-origin isolation", () => {
     const headers = globalHeaders();

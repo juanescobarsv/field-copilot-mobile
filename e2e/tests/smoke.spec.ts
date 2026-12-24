@@ -27,7 +27,8 @@ for (const scheme of ["light", "dark"] as const) {
     test("shows the not-found page with a way home and no blocking axe violations", async ({
       page,
     }) => {
-      await page.goto("/no-such-route");
+      const response = await page.goto("/no-such-route");
+      expect(response?.status()).toBe(404);
       await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
       expect(await blockingViolations(page, scheme)).toEqual([]);
       await page.getByRole("link", { name: "Go to Capture" }).click();

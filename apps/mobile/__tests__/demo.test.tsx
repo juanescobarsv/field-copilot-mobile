@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react-native";
+import { createHttpTransport } from "@field/shared";
 import { DemoBanner, DemoFrame } from "../src/components/DemoBanner";
 import {
   DEMO_BANNER_TEXT,
@@ -18,25 +19,47 @@ describe("public demo client", () => {
     );
   });
 
-  it("is off when /health lacks the flag, fails, or is unreachable", async () => {
+  it("reads the flag from a 503, so a cold database does not hide demo mode", async () => {
+    expect(await fetchPublicDemo("http://x", reply(false, { db: "down", publicDemo: true }))).toBe(
+      true,
+    );
+  });
+
+  it("is off when /health lacks the flag and unknown when it gives no answer", async () => {
     expect(await fetchPublicDemo("http://x", reply(true, { ok: true, db: "ok" }))).toBe(false);
-    expect(await fetchPublicDemo("http://x", reply(false, { publicDemo: true }))).toBe(false);
     expect(await fetchPublicDemo("http://x", reply(true, null))).toBe(false);
     expect(
       await fetchPublicDemo("http://x", async () => {
         throw new Error("down");
       }),
-    ).toBe(false);
+    ).toBeNull();
   });
 
   it("demo transport never pushes and still pulls", async () => {
     const pull = jest.fn(async () => ({ records: [], cursor: 0 }));
     const push = jest.fn();
-    const t = demoTransport({ push, pull });
+    const t = demoTransport({ push, pull }, { isDemo: () => true, enable: jest.fn() });
     await expect(t.push([])).rejects.toThrow(DEMO_PUSH_REFUSED);
     await t.pull(3);
     expect(push).not.toHaveBeenCalled();
     expect(pull).toHaveBeenCalledWith(3);
+  });
+
+  it("a demo_read_only refusal turns demo mode on, any other failure does not", async () => {
+    const refuse = (body: unknown, status: number) => {
+      const enable = jest.fn();
+      const remote = createHttpTransport(
+        "http://x",
+        async () => ({ ok: false, status, json: async () => body }) as Response,
+      );
+      return { enable, push: demoTransport(remote, { isDemo: () => false, enable }).push([]) };
+    };
+    const demo = refuse({ error: "demo_read_only" }, 403);
+    await expect(demo.push).rejects.toThrow(DEMO_PUSH_REFUSED);
+    expect(demo.enable).toHaveBeenCalledTimes(1);
+    const other = refuse({ error: "forbidden" }, 403);
+    await expect(other.push).rejects.toThrow("sync request failed: 403 forbidden");
+    expect(other.enable).not.toHaveBeenCalled();
   });
 
   it("renders the banner with the exact text", async () => {
@@ -66,15 +89,17 @@ describe("public demo client", () => {
   });
 
   it("gives up on a hung /health instead of blocking boot", async () => {
-    expect(await fetchPublicDemo("http://x", () => new Promise(() => {}), 20)).toBe(false);
+    expect(await fetchPublicDemo("http://x", () => new Promise(() => {}), 20)).toBeNull();
   });
 
-  it("demo store hides queued edits from the engine but keeps them in the outbox", () => {
+  it("demo store hides queued edits from the engine only while demo mode is on", () => {
     const queued = [{ mutationId: "m1" }];
     const store = { readOutbox: jest.fn(() => queued), getCursor: () => 7 };
-    const wrapped = demoStore(store as never);
+    let on = false;
+    const wrapped = demoStore(store as never, { isDemo: () => on });
+    expect(wrapped.readOutbox(10)).toEqual(queued);
+    on = true;
     expect(wrapped.readOutbox(10)).toEqual([]);
     expect(wrapped.getCursor()).toBe(7);
-    expect(store.readOutbox).not.toHaveBeenCalled();
   });
 });

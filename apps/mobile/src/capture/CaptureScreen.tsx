@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ScrollView, Text, View, type ScrollViewInstance } from "react-native";
 import { FIELD_NAMES, TRANSCRIPT_FIXTURES, finalTexts, type FieldName } from "@field/shared";
 import { useApp, useOrders, useView } from "../app-context";
 import {
@@ -26,7 +26,7 @@ import {
   type SpeechModule,
 } from "../extraction/transcript-source";
 import { useTheme } from "../theme";
-import { fonts } from "../tokens";
+import { fonts, statusLabel } from "../tokens";
 
 export type CaptureDeps = {
   connect: UseExtractionDeps["connect"];
@@ -71,10 +71,15 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
   const sources = availableSources(deps.env.platform);
   const running = status === "listening";
 
+  const scroll = useRef<ScrollViewInstance>(null);
+  const resultY = useRef(0);
+  const showResult = () => scroll.current?.scrollTo({ y: resultY.current, animated: true });
+
   const play = (fixtureId: string) => {
     const fixture = TRANSCRIPT_FIXTURES.find((f) => f.id === fixtureId);
     if (!fixture) return;
     setSaved(null);
+    showResult();
     if (target) setTargetId(target.id);
     if (offline) {
       if (target)
@@ -111,6 +116,10 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
     setSaved({ count, title: target.title });
   };
 
+  useEffect(() => {
+    if (status === "done") showResult();
+  }, [status]);
+
   const reviewing = status === "done" && saved === null;
   const busy = status === "listening" || reviewing;
 
@@ -128,7 +137,7 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ gap: 12 }}>
+      <ScrollView ref={scroll} contentContainerStyle={{ gap: 12 }}>
         <Panel title="Record to update">
           {target ? (
             orders.map((o) => (
@@ -164,100 +173,110 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
           ) : null}
         </Panel>
 
-        {queued.length > 0 ? (
-          <Panel title={QUEUED_LABEL}>
-            {queued.map((q) => (
-              <Row
-                key={q.id}
-                label={q.finals.join(" ")}
-                value={FIXTURE_LABEL}
-                trailing={<StatusPill status="warning" label={QUEUED_LABEL} />}
-              />
-            ))}
-          </Panel>
-        ) : null}
-
-        <Panel title="Live transcript">
-          <View style={{ padding: 12, gap: 8 }}>
-            <Text style={{ color: colors.text2, fontFamily: fonts.mono, fontSize: 12 }}>
-              {FIXTURE_LABEL}
-            </Text>
-            <Text style={{ color: colors.text, fontFamily: fonts.sans, fontSize: 14 }}>
-              {transcript === "" ? "Nothing captured yet." : transcript}
-            </Text>
-            {status === "listening" ? <StatusPill status="warning" label="Extracting" /> : null}
-            {status === "done" ? (
-              <StatusPill status="good" label={`Done in ${done?.latencyMs ?? 0} ms`} />
-            ) : null}
-            {status === "error" || speechError !== null ? (
-              <StatusPill status="serious" label={`Failed: ${speechError ?? error ?? "unknown"}`} />
-            ) : null}
-          </View>
-        </Panel>
-
-        <Panel title={reviewing ? "Review" : "Extracted fields"}>
-          {FIELD_NAMES.map((name) => {
-            const f = fields[name];
-            if (!f) return null;
-            return (
-              <View key={name} style={{ padding: 12, gap: 6 }}>
-                {reviewing && name !== "status" ? (
-                  <TextField
-                    label={FIELD_LABELS[name]}
-                    testID={`field-${name}`}
-                    value={String(f.value)}
-                    onChangeText={(t) => edit(name, t)}
-                  />
-                ) : reviewing ? (
-                  <StatusChoice value={String(f.value)} onChange={(v) => edit(name, v)} />
-                ) : (
-                  <>
-                    <Text
-                      style={{ color: colors.text2, fontFamily: fonts.sansMedium, fontSize: 12 }}
-                    >
-                      {FIELD_LABELS[name]}
-                    </Text>
-                    <Text style={{ color: colors.text, fontFamily: fonts.sans, fontSize: 14 }}>
-                      {String(f.value)}
-                    </Text>
-                  </>
-                )}
-                {f.edited ? (
-                  <Text style={{ color: colors.text2, fontFamily: fonts.mono, fontSize: 12 }}>
-                    Edited by you
-                  </Text>
-                ) : (
-                  <>
-                    <ConfidenceMeter value={f.confidence} />
-                    <Text style={{ color: colors.text2, fontFamily: fonts.sans, fontSize: 12 }}>
-                      {`Evidence: "${f.evidence}"`}
-                    </Text>
-                  </>
-                )}
-              </View>
-            );
-          })}
-          {Object.keys(fields).length === 0 ? (
-            <EmptyState
-              title="No fields yet"
-              body="Play a transcript fixture to fill the fields."
-            />
+        <View
+          style={{ gap: 12 }}
+          onLayout={(e) => {
+            resultY.current = e.nativeEvent.layout.y;
+          }}
+        >
+          {queued.length > 0 ? (
+            <Panel title={QUEUED_LABEL}>
+              {queued.map((q) => (
+                <Row
+                  key={q.id}
+                  label={q.finals.join(" ")}
+                  value={FIXTURE_LABEL}
+                  trailing={<StatusPill status="warning" label={QUEUED_LABEL} />}
+                />
+              ))}
+            </Panel>
           ) : null}
-          {reviewing ? (
+
+          <Panel title="Live transcript">
             <View style={{ padding: 12, gap: 8 }}>
-              <Button testID="accept" label="Accept" onPress={accept} disabled={!target} />
-              <Button label="Discard" variant="secondary" onPress={stop} />
+              <Text style={{ color: colors.text2, fontFamily: fonts.mono, fontSize: 12 }}>
+                {FIXTURE_LABEL}
+              </Text>
+              <Text style={{ color: colors.text, fontFamily: fonts.sans, fontSize: 14 }}>
+                {transcript === "" ? "Nothing captured yet." : transcript}
+              </Text>
+              {status === "listening" ? <StatusPill status="warning" label="Extracting" /> : null}
+              {status === "done" ? (
+                <StatusPill status="good" label={`Done in ${done?.latencyMs ?? 0} ms`} />
+              ) : null}
+              {status === "error" || speechError !== null ? (
+                <StatusPill
+                  status="serious"
+                  label={`Failed: ${speechError ?? error ?? "unknown"}`}
+                />
+              ) : null}
             </View>
-          ) : null}
-          {saved ? (
-            <View style={{ padding: 12 }}>
-              <StatusPill
-                status="good"
-                label={`Saved ${saved.count} ${saved.count === 1 ? "change" : "changes"} to ${saved.title}`}
+          </Panel>
+
+          <Panel title={reviewing ? "Review" : "Extracted fields"}>
+            {FIELD_NAMES.map((name) => {
+              const f = fields[name];
+              if (!f) return null;
+              return (
+                <View key={name} style={{ padding: 12, gap: 6 }}>
+                  {reviewing && name !== "status" ? (
+                    <TextField
+                      label={FIELD_LABELS[name]}
+                      testID={`field-${name}`}
+                      value={String(f.value)}
+                      onChangeText={(t) => edit(name, t)}
+                    />
+                  ) : reviewing ? (
+                    <StatusChoice value={String(f.value)} onChange={(v) => edit(name, v)} />
+                  ) : (
+                    <>
+                      <Text
+                        style={{ color: colors.text2, fontFamily: fonts.sansMedium, fontSize: 12 }}
+                      >
+                        {FIELD_LABELS[name]}
+                      </Text>
+                      <Text style={{ color: colors.text, fontFamily: fonts.sans, fontSize: 14 }}>
+                        {name === "status" ? statusLabel(f.value) : f.value}
+                      </Text>
+                    </>
+                  )}
+                  {f.edited ? (
+                    <Text style={{ color: colors.text2, fontFamily: fonts.mono, fontSize: 12 }}>
+                      Edited by you
+                    </Text>
+                  ) : (
+                    <>
+                      <ConfidenceMeter value={f.confidence} />
+                      <Text style={{ color: colors.text2, fontFamily: fonts.sans, fontSize: 12 }}>
+                        {`Evidence: "${f.evidence}"`}
+                      </Text>
+                    </>
+                  )}
+                </View>
+              );
+            })}
+            {Object.keys(fields).length === 0 ? (
+              <EmptyState
+                title="No fields yet"
+                body="Play a transcript fixture to fill the fields."
               />
-            </View>
-          ) : null}
-        </Panel>
+            ) : null}
+            {reviewing ? (
+              <View style={{ padding: 12, gap: 8 }}>
+                <Button testID="accept" label="Accept" onPress={accept} disabled={!target} />
+                <Button label="Discard" variant="secondary" onPress={stop} />
+              </View>
+            ) : null}
+            {saved ? (
+              <View style={{ padding: 12 }}>
+                <StatusPill
+                  status="good"
+                  label={`Saved ${saved.count} ${saved.count === 1 ? "change" : "changes"} to ${saved.title}`}
+                />
+              </View>
+            ) : null}
+          </Panel>
+        </View>
         <Button
           label={`Theme: ${themeName}. Switch`}
           variant="secondary"

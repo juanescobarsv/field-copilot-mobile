@@ -28,7 +28,8 @@ test("seeded list shows the Sample badge, search narrows to one, deep link opens
   await expect(page.getByText("Synced", { exact: true })).toHaveCount(1);
   await expect(page.getByText(target.title, { exact: true })).toHaveCount(1);
 
-  await page.goto(`/records/${target.id}`);
+  const detail = await page.goto(`/records/${target.id}`);
+  expect(detail?.status()).toBe(200);
   await expect(page.getByRole("heading", { name: target.title })).toBeVisible();
   await expect(page.getByText("Synced", { exact: true })).toHaveCount(1);
 });

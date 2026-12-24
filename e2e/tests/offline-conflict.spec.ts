@@ -55,9 +55,12 @@ async function openRecord(page: Page, title: string): Promise<void> {
   await expect(page.getByRole("button", { name: "Back to records" })).toBeVisible();
 }
 
+const label = (status: string) =>
+  `${status.charAt(0).toUpperCase()}${status.slice(1)}`.replaceAll("_", " ");
+
 async function setStatus(page: Page, status: string): Promise<void> {
-  await page.getByRole("button", { name: status, exact: true }).click();
-  await expect(page.getByRole("button", { name: `✓ ${status}` })).toBeVisible();
+  await page.getByRole("button", { name: label(status), exact: true }).click();
+  await expect(page.getByRole("button", { name: `✓ ${label(status)}` })).toBeVisible();
 }
 
 const offlineSwitch = (page: Page) =>
@@ -175,13 +178,13 @@ for (const scheme of ["light", "dark"] as const) {
         await expect(a.getByRole("button", { name: "Accept" })).toBeVisible({ timeout: 15_000 });
 
         await openRecord(a, record.title);
-        await expect(a.getByRole("button", { name: `✓ ${winner.value}` })).toBeVisible();
+        await expect(a.getByRole("button", { name: `✓ ${label(winner.value)}` })).toBeVisible();
         await expect(a.getByText(/^Pending \d+$/)).toHaveCount(0);
 
         await b.goto("/");
         await waitForHydration(b);
         await openRecord(b, record.title);
-        await expect(b.getByRole("button", { name: `✓ ${winner.value}` })).toBeVisible({
+        await expect(b.getByRole("button", { name: `✓ ${label(winner.value)}` })).toBeVisible({
           timeout: 15_000,
         });
 

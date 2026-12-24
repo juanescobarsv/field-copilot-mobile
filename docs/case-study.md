@@ -2,7 +2,7 @@
 
 ## Problem
 
-A technician dictates a status update in a place with weak signal. The update must become a structured work-order record, and the record must survive edits from a second device that was also offline. The project tests two claims: extraction fills the right fields without following instructions hidden in the transcript, and every queued edit applies exactly once after reconnect.
+A technician dictates a status update in a place with weak signal. The update must become a structured work-order record, and the record must survive edits from a second device that was also offline. The project tests two claims: extraction fills the title, status and notes without following instructions hidden in the transcript, and every queued edit applies exactly once after reconnect.
 
 ## Constraints
 
@@ -18,7 +18,7 @@ A technician dictates a status update in a place with weak signal. The update mu
 - Exactly-once: every mutation has a client UUID. The server applies it inside one transaction that locks the work-order row and records the id in `applied_mutations`. Retries reuse the id.
 - Offline: edits write to SQLite and the outbox in one transaction. An offline capture stores the transcript and extracts after reconnect (ADR P-12).
 - Extraction: the transcript is wrapped as untrusted data, the output is validated with Zod, and one repair turn is allowed. Evidence that is not a substring of the transcript caps that field's confidence.
-- Two transports carry one frame contract: WebSocket locally and in CI, NDJSON over HTTP on Vercel (ADR P-5).
+- Two transports carry one frame contract: NDJSON over HTTP for every web build (local, CI and Vercel) and WebSocket for the native app, which has not been run (ADR P-5). The WebSocket route is covered by API tests.
 
 ## Evidence
 
@@ -26,8 +26,8 @@ All figures are from [docs/evals.md](evals.md) and [docs/metrics.md](metrics.md)
 
 - Convergence: fast-check runs of the merge under permuted and duplicated mutation sets. Planted bugs (last-arrival-wins, delivery counting, incremental conflict log, a clock that follows `nowMs`) each failed a property.
 - Exactly-once under a simulated network: CI prints `seed=... edits=756 exactly_once=756 conflicts=71` for one seed; three local seeds gave edits 832, 802, 875 with `exactly_once` equal to `edits` each time (reviewer run, PR 13).
-- Eval, held-out split (n=20, replay of recorded `claude-haiku-5-5` output): precision 0.948, recall 0.982, exact match 0.850 (Wilson 95% CI 0.640 to 0.948), injection followed 0 of 4. Dev split exact match went from 30/40 (prompt v1) to 36/40 (prompt v2). A larger model scored 38/40, but the intervals overlap, so extraction stays on the fast tier.
-- Quality gates: Lighthouse accessibility 100 in 5 of 5 runs; axe reports no serious or critical violation on three routes in two themes; 18 of 18 Playwright tests passed in the T19 run.
+- Eval, held-out split (n=20, replay of recorded `claude-haiku-5-5` output): precision 0.948, recall 0.982, key-term match 0.850 (Wilson 95% CI 0.640 to 0.948), injection followed 0 of 4. Dev split key-term match went from 30/40 (prompt v1) to 36/40 (prompt v2). Key-term match checks required and retracted terms only; 6 of the 20 held-out notes add filler the speaker did not say ([details](evals.md#what-key-term-match-does-not-catch)). A larger model scored 38/40, but the intervals overlap, so extraction stays on the fast tier.
+- Quality gates: Lighthouse accessibility 100 in 5 of 5 runs; axe reports no serious or critical violation on three routes in two themes; 18 of 18 Playwright tests passed in the T19 run (24 of 24 on 2026-12-24, after later additions).
 - Latency: replay p95 0.54 ms (server pipeline only); `claude-cli` p95 5983 ms, p50 4290 ms (3 runs of 30).
 
 ## What went wrong and what it taught
@@ -48,4 +48,4 @@ All figures are from [docs/evals.md](evals.md) and [docs/metrics.md](metrics.md)
 
 ## Built with agents
 
-See the README section "Built with agents" for counts: 21 merged PRs, 13 FAIL verdicts across 10 PRs. Per-task logs are in `docs/build-log/` and ADRs in `docs/decisions/`.
+See the README section "Built with agents" for counts: 21 merged PRs, 13 FAIL verdicts across 10 PRs. PR numbers here refer to the original repository; see [pr-history.md](pr-history.md). Per-task logs are in `docs/build-log/` and ADRs in `docs/decisions/`.

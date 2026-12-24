@@ -195,7 +195,7 @@ importers:
         specifier: ^3.10.1
         version: 3.10.1
       turbo:
-        specifier: latest
+        specifier: ^2.11.13
         version: 2.11.13
 
   apps/api:
@@ -229,10 +229,10 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
       '@types/ws':
-        specifier: latest
+        specifier: ^8.18.2
         version: 8.18.2
       '@vitest/coverage-v8':
-        specifier: latest
+        specifier: ^5.1.2
         version: 5.1.2(vitest@5.1.2)
       eslint:
         specifier: ^10
@@ -241,7 +241,7 @@ importers:
         specifier: ^4.11.0
         version: 4.11.0
       tsx:
-        specifier: latest
+        specifier: ^4.23.15
         version: 4.23.15
       typescript:
         specifier: ~6.0.3
@@ -250,7 +250,7 @@ importers:
         specifier: ^8
         version: 8.74.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
       vitest:
-        specifier: latest
+        specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15))
 
   apps/mobile:
@@ -438,13 +438,13 @@ importers:
         specifier: ^22
         version: 22.20.7
       '@vitest/coverage-v8':
-        specifier: latest
+        specifier: ^5.1.2
         version: 5.1.2(vitest@5.1.2)
       eslint:
         specifier: ^10
         version: 10.16.0(supports-color@8.1.1)
       tsx:
-        specifier: latest
+        specifier: ^4.23.15
         version: 4.23.15
       typescript:
         specifier: ~6.0.3
@@ -453,7 +453,7 @@ importers:
         specifier: ^8
         version: 8.74.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
       vitest:
-        specifier: latest
+        specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15))
 
   packages/shared:
@@ -466,7 +466,7 @@ importers:
         specifier: ^10
         version: 10.0.1(eslint@10.16.0(supports-color@8.1.1))
       '@vitest/coverage-v8':
-        specifier: latest
+        specifier: ^5.1.2
         version: 5.1.2(vitest@5.1.2)
       eslint:
         specifier: ^10
@@ -481,7 +481,7 @@ importers:
         specifier: ^8
         version: 8.74.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
       vitest:
-        specifier: latest
+        specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15))
 
   scripts:
@@ -520,7 +520,7 @@ importers:
         specifier: ^8
         version: 8.74.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
       vitest:
-        specifier: latest
+        specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15))
 
 packages:

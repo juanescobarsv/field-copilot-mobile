@@ -43,6 +43,6 @@
     "gifenc": "1.0.3",
     "pngjs": "7.0.0",
     "prettier": "^3.10.1",
-    "turbo": "latest"
+    "turbo": "^2.11.13"
   }
 }

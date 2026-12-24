@@ -191,7 +191,11 @@ export function createHttpTransport(
     const handle = timers.setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetchImpl(url, { ...init, signal: controller.signal });
-      if (!res.ok) throw new Error(`sync request failed: ${res.status}`);
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+        const code = typeof body?.error === "string" ? ` ${body.error}` : "";
+        throw new Error(`sync request failed: ${res.status}${code}`);
+      }
       return await res.json();
     } catch (err) {
       if (controller.signal.aborted)

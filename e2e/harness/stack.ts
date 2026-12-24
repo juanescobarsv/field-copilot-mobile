@@ -1,6 +1,6 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { type AddressInfo } from "node:net";
 import path from "node:path";
@@ -10,6 +10,17 @@ import pg from "pg";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const distDir = path.join(root, "apps/mobile/dist");
 const apiDir = path.join(root, "apps/api");
+
+const vercel = JSON.parse(readFileSync(path.join(root, "vercel.json"), "utf8")) as {
+  cleanUrls?: boolean;
+  rewrites: { source: string; destination: string }[];
+};
+const pageRewrites = vercel.rewrites
+  .filter((r) => !r.destination.startsWith("/api/"))
+  .map((r) => ({
+    pattern: new RegExp(`^${r.source.replace(/:\w+/g, "[^/]+")}$`),
+    destination: r.destination,
+  }));
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -30,7 +41,9 @@ export function resolveAsset(dir: string, urlPath: string): string | null {
   } catch {
     return null;
   }
-  for (const candidate of [clean, `${clean}.html`, path.join(clean, "index.html")]) {
+  const candidates = [clean, path.join(clean, "index.html")];
+  if (vercel.cleanUrls) candidates.push(`${clean}.html`);
+  for (const candidate of candidates) {
     const file = path.join(dir, candidate);
     const rel = path.relative(dir, file);
     if (rel.startsWith("..") || path.isAbsolute(rel)) return null;
@@ -54,13 +67,25 @@ async function proxyToApi(req: IncomingMessage, res: ServerResponse, apiUrl: str
   res.end(Buffer.from(await upstream.arrayBuffer()));
 }
 
+/** Resolves pages the way vercel.json does: files first, then rewrites, then 404.html. */
+function resolvePage(dir: string, url: string): { file: string; status: number } {
+  const direct = resolveAsset(dir, url);
+  if (direct) return { file: direct, status: 200 };
+  const pathname = url.split("?")[0] ?? "/";
+  const rewrite = pageRewrites.find((r) => r.pattern.test(pathname));
+  const rewritten = rewrite && resolveAsset(dir, rewrite.destination);
+  if (rewritten) return { file: rewritten, status: 200 };
+  return { file: path.join(dir, "404.html"), status: 404 };
+}
+
 export function serveDist(dir: string, apiUrl?: string): Promise<Server> {
   const server = createServer((req, res) => {
     if (apiUrl && (req.url?.startsWith("/api/") || req.url === "/health")) {
       proxyToApi(req, res, apiUrl).catch(() => res.writeHead(502).end());
       return;
     }
-    const file = resolveAsset(dir, req.url ?? "/") ?? path.join(dir, "index.html");
+    const { file, status } = resolvePage(dir, req.url ?? "/");
+    res.statusCode = status;
     res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
     res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
     res.setHeader("Content-Type", TYPES[path.extname(file)] ?? "application/octet-stream");

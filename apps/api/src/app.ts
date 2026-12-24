@@ -70,12 +70,13 @@ export async function buildApp({
   await app.register(websocket, { options: { maxPayload: MAX_WS_PAYLOAD_BYTES } });
 
   app.get("/health", async (req, reply) => {
+    const mode = publicDemo ? { publicDemo: true } : {};
     try {
       await pool.query("SELECT 1");
-      return publicDemo ? { ok: true, db: "ok", publicDemo: true } : { ok: true, db: "ok" };
+      return { ok: true, db: "ok", ...mode };
     } catch (err) {
       req.log.warn({ err }, "health check: db down");
-      return reply.status(503).send({ ok: false, db: "down" });
+      return reply.status(503).send({ ok: false, db: "down", ...mode });
     }
   });
   await app.register(syncRoutes, { clock });

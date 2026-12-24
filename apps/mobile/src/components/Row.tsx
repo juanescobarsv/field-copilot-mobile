@@ -13,17 +13,10 @@ interface RowProps {
 
 export function Row({ label, value, trailing, onPress, testID }: RowProps) {
   const { colors } = useTheme();
-  const content = (
-    <>
-      <Text style={{ flex: 1, color: colors.text, fontFamily: fonts.sans, fontSize: 14 }}>
-        {label}
-      </Text>
-      {value ? (
-        <Text style={{ color: colors.text2, fontFamily: fonts.mono, fontSize: 12 }}>{value}</Text>
-      ) : null}
-      {trailing}
-    </>
-  );
+  const labelStyle = { color: colors.text, fontFamily: fonts.sans, fontSize: 14 } as const;
+  const detail = value ? (
+    <Text style={{ color: colors.text2, fontFamily: fonts.mono, fontSize: 12 }}>{value}</Text>
+  ) : null;
   const style = {
     flexDirection: "row" as const,
     alignItems: "center" as const,
@@ -32,15 +25,26 @@ export function Row({ label, value, trailing, onPress, testID }: RowProps) {
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   };
-  if (!onPress) return <View style={{ ...style, minHeight: size.row }}>{content}</View>;
+  if (!onPress)
+    return (
+      <View style={{ ...style, minHeight: size.row }}>
+        <Text style={{ ...labelStyle, flex: 1 }}>{label}</Text>
+        {detail}
+        {trailing}
+      </View>
+    );
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       onPress={onPress}
-      style={{ ...style, minHeight: size.touch }}
+      style={{ ...style, minHeight: size.touch, paddingVertical: 8 }}
     >
-      {content}
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={labelStyle}>{label}</Text>
+        {detail}
+      </View>
+      {trailing}
     </Pressable>
   );
 }

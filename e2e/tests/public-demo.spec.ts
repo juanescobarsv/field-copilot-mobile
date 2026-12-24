@@ -47,3 +47,23 @@ test("public demo: the API refuses a write and an unknown replay input", async (
   expect(err.error.code).toBe("demo_replay_only");
   expect(err.error.message).toContain("replays recorded examples");
 });
+
+test("public demo: a failed /health at load does not leave demo mode off", async ({ page }) => {
+  await page.route("**/health", (route) => route.abort());
+  let pushes = 0;
+  page.on("request", (req) => {
+    if (req.method() === "POST" && req.url().includes("/api/sync")) pushes += 1;
+  });
+  await page.goto("/");
+  await waitForHydration(page);
+  await expect(page.getByText("Selected", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("demo-banner")).toHaveCount(0);
+
+  await page.getByRole("button", { name: /Play Condenser fan motor/ }).click();
+  await page.getByRole("button", { name: "Accept" }).click();
+  await expect(page.getByTestId("demo-banner")).toBeVisible();
+  await page.getByRole("tab", { name: "Sync log" }).click();
+  await expect(page.getByTestId("sync-event").first()).toContainText("Synced", { timeout: 10_000 });
+  await expect(page.getByText("Sync is blocked")).toHaveCount(0);
+  expect(pushes).toBe(1);
+});

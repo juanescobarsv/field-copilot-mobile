@@ -210,7 +210,7 @@ describe("public demo guard", () => {
         /postgres|DATABASE_URL|ECONNREFUSED|\n\s+at |127\.0\.0\.1|field_t01a/i,
       );
     }
-    expect(JSON.parse(bodies[2] ?? "")).toEqual({ ok: false, db: "down" });
+    expect(JSON.parse(bodies[2] ?? "")).toEqual({ ok: false, db: "down", publicDemo: true });
     expect((await app.inject({ url: "/api/sync" })).statusCode).toBe(500);
     await app.close();
   }, 15_000);
