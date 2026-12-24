@@ -2,7 +2,6 @@
 slug: field-copilot-mobile
 title: Field Copilot (mobile)
 repo_layout: monorepo
-target_roles: [Senior Full-Stack Engineer, Product Engineer] # internal only; NEVER name roles in the README or docs
 showcases:
   [
     react-native,
@@ -51,11 +50,7 @@ Dictate, watch the form fill, toggle airplane mode, edit offline, reconnect, see
 
 ## Constraints
 
-Private repo, protected deployment, subscription only, synthetic data, no external services.
-
-## Interview talking points
-
-Offline-first architecture and the conflict rule chosen over CRDTs (and why); streaming extraction from partial input; testing mobile without a device farm.
+Subscription only, synthetic data, no external services.
 
 ## Architecture decisions (scaffold, 2026-12-01)
 
@@ -63,4 +58,3 @@ Offline-first architecture and the conflict rule chosen over CRDTs (and why); st
 - Backend: Fastify + ws, not NestJS (one sync endpoint and one WebSocket; no ADR needed).
 - Conflict rule: hybrid logical clock with per-field last-writer-wins; list fields merge by element id (add wins over concurrent remove of a different element). No CRDT.
 - Maestro: iOS simulators exist on this machine (Xcode runtimes), Maestro CLI is not installed; flows are committed, run only if the CLI is installed later.
-- Market evidence: registry/market/2026-12-01-field-copilot-mobile.md (job claims UNVERIFIED).

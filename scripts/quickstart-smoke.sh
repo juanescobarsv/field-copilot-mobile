@@ -33,5 +33,5 @@ curl -fsS -m 60 "http://localhost:$web_port/health" | grep '"db":"ok"'
 curl -fsS "http://localhost:$web_port/api/sync?cursor=0" | grep -o '"id":"wo-sample-03"'
 curl -fsS -X POST -H 'content-type: application/json' -d '{"fixture":"condenser-fan"}' \
   "http://localhost:$web_port/api/extract/stream" | grep '"type":"done"'
-curl -fsS -m 120 "http://localhost:$web_port/" | grep -o '<title[^>]*>Field Copilot'
+curl -fsS -m 120 "http://localhost:$web_port/" | grep -o 'id="root"'
 echo "quick start OK"
