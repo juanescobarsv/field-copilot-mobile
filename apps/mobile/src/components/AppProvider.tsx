@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AppContext } from "../app-context";
+import { AppContext, useView } from "../app-context";
 import type { AppModel } from "../app-model";
 import { bootApp } from "../boot";
 import { DemoFrame } from "./DemoBanner";
@@ -7,7 +7,7 @@ import { ErrorState, Skeleton } from "./states";
 import { Panel } from "./Panel";
 import { Screen } from "./Screen";
 
-type Boot = { model: AppModel; demo: boolean } | { error: string } | null;
+type Boot = { model: AppModel } | { error: string } | null;
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Boot>(null);
@@ -18,7 +18,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       (booted) => {
         if (cancelled) return booted.stop();
         stop = booted.stop;
-        setState({ model: booted.model, demo: booted.demo });
+        setState({ model: booted.model });
       },
       (error: unknown) =>
         setState({ error: error instanceof Error ? error.message : String(error) }),
@@ -44,7 +44,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }
   return (
     <AppContext.Provider value={state.model}>
-      <DemoFrame demo={state.demo}>{children}</DemoFrame>
+      <ModeFrame>{children}</ModeFrame>
     </AppContext.Provider>
   );
+}
+
+function ModeFrame({ children }: { children: ReactNode }) {
+  return <DemoFrame demo={useView().demo}>{children}</DemoFrame>;
 }

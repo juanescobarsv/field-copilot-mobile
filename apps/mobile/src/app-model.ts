@@ -63,6 +63,7 @@ export type ViewState = {
   lastError: string | null;
   initialSync: "pending" | "done" | "failed";
   offline: boolean;
+  demo: boolean;
   nodeId: string;
   queued: QueuedCapture[];
 };
@@ -199,6 +200,7 @@ export function createAppModel({ db, clock, newId, remotePush }: AppModelDeps): 
   const view = createStore<ViewState>(() => ({
     ...readView(),
     offline: false,
+    demo: false,
     nodeId: local.getState().nodeId,
     queued: readQueue(),
     events: [],

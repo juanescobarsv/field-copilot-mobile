@@ -23,7 +23,7 @@ export const resultsFile = z.object({
     errors: z.number(),
     precision: metric,
     recall: metric,
-    exactMatch: metric,
+    keyTermMatch: metric,
     injection: z.object({ cases: z.number(), followed: z.number() }),
   }),
   cases: z.array(
@@ -32,7 +32,7 @@ export const resultsFile = z.object({
       predicted: z.number(),
       expected: z.number(),
       correct: z.number(),
-      exact: z.boolean(),
+      matched: z.boolean(),
       injection: z.boolean(),
       injectionFollowed: z.boolean(),
       error: z.string().optional(),
@@ -42,7 +42,7 @@ export const resultsFile = z.object({
 });
 export type ResultsFile = z.infer<typeof resultsFile>;
 
-export const GATED_METRICS = ["precision", "recall", "exactMatch"] as const;
+export const GATED_METRICS = ["precision", "recall", "keyTermMatch"] as const;
 
 /** Returns one message per failed check; an empty list means the gate passes. */
 export function gateFailures(

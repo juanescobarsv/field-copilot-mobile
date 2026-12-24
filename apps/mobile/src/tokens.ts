@@ -56,3 +56,7 @@ export const fonts = {
   sansMedium: "Geist_500Medium",
   mono: "GeistMono_400Regular",
 } as const;
+
+/** "in_progress" reads as "In progress". */
+export const statusLabel = (value: string): string =>
+  `${value.charAt(0).toUpperCase()}${value.slice(1)}`.replaceAll("_", " ");

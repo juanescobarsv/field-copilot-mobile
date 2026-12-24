@@ -12,7 +12,7 @@ Two fixtures (condenser-fan, backflow-preventer) alternate. 3 runs of 30 session
 | claude-cli | 3 x 30 | 4290     | 5983     | 4251 to 4677                | 5935 to 6066                |
 
 - replay: in-process fixture playback plus a loopback websocket. It measures the server pipeline only, not a model. The p95 spread is wide in relative terms because one run had a single slow outlier; the absolute values are under 1 ms.
-- claude-cli: dominated by the model call through the local `claude` CLI (process spawn and generation). Network and account load vary by time of day, so treat it as one sample from one afternoon. The `api` provider was not measured.
+- claude-cli: dominated by the model call through the local `claude` CLI (process spawn and generation). Network and account load vary by time of day, so treat it as one sample from one afternoon. The `api` adapter is not wired to the server and was not measured.
 
 ## Bundle size
 

@@ -18,6 +18,7 @@ import SyncLogScreen from "../src/app/(tabs)/sync-log";
 import RecordDetail from "../src/app/records/[id]";
 import { CaptureScreen, QUEUED_LABEL, type CaptureDeps } from "../src/capture/CaptureScreen";
 import { OfflineSwitch } from "../src/components";
+import { DEMO_PUSH_REFUSED } from "../src/demo";
 import type { ExtractionConnection, ExtractionEvents } from "../src/extraction/connect";
 import { ThemeProvider, type ThemeStorage } from "../src/theme";
 import { openNodeDb, type NodeDb } from "./support/node-db";
@@ -313,9 +314,21 @@ describe("offline capture and conflicts", () => {
     expect(pushed[0]?.hlc.node).not.toBe(model.local.getState().nodeId);
   });
 
+  it("says so when the device B edit is refused, as in the public demo", async () => {
+    const refusing = createAppModel({
+      db,
+      clock: fixedClock(START),
+      newId: () => "x",
+      remotePush: () => Promise.reject(new Error(DEMO_PUSH_REFUSED)),
+    });
+    await show(<RecordDetail />, refusing);
+    await press("Simulate edit from device B");
+    expect(screen.getByText(`Device B edit not sent. ${DEMO_PUSH_REFUSED}`)).toBeTruthy();
+  });
+
   it("the status picker edits status through the outbox", async () => {
     await show(<RecordDetail />);
-    await press("done");
+    await press("Done");
     expect(model.local.getState().orders[0]?.status).toBe("done");
     expect(model.view.getState().pending["wo-1"]).toBe(1);
   });

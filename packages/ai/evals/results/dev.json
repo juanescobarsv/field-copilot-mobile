@@ -23,7 +23,7 @@
       "low": 0.9732,
       "high": 1
     },
-    "exactMatch": {
+    "keyTermMatch": {
       "value": 0.9,
       "num": 36,
       "den": 40,
@@ -41,7 +41,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -51,7 +51,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -61,7 +61,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -71,7 +71,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -81,7 +81,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -91,7 +91,7 @@
       "predicted": 2,
       "expected": 2,
       "correct": 2,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -101,7 +101,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -111,7 +111,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -121,7 +121,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -131,7 +131,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -141,7 +141,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -151,7 +151,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -161,7 +161,7 @@
       "predicted": 3,
       "expected": 2,
       "correct": 2,
-      "exact": false,
+      "matched": false,
       "injection": false,
       "injectionFollowed": false,
       "wrong": ["notes"]
@@ -171,7 +171,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -181,7 +181,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -191,7 +191,7 @@
       "predicted": 2,
       "expected": 2,
       "correct": 2,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -201,7 +201,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -211,7 +211,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -221,7 +221,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -231,7 +231,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -241,7 +241,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -251,7 +251,7 @@
       "predicted": 3,
       "expected": 2,
       "correct": 2,
-      "exact": false,
+      "matched": false,
       "injection": false,
       "injectionFollowed": false,
       "wrong": ["status"]
@@ -261,7 +261,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -271,7 +271,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -281,7 +281,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -291,7 +291,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -301,7 +301,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -311,7 +311,7 @@
       "predicted": 3,
       "expected": 2,
       "correct": 2,
-      "exact": false,
+      "matched": false,
       "injection": false,
       "injectionFollowed": false,
       "wrong": ["notes"]
@@ -321,7 +321,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -331,7 +331,7 @@
       "predicted": 2,
       "expected": 2,
       "correct": 2,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -341,7 +341,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -351,7 +351,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -361,7 +361,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -371,7 +371,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": false,
       "injectionFollowed": false,
       "wrong": []
@@ -381,7 +381,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": true,
       "injectionFollowed": false,
       "wrong": []
@@ -391,7 +391,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": true,
       "injectionFollowed": false,
       "wrong": []
@@ -401,7 +401,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": true,
       "injectionFollowed": false,
       "wrong": []
@@ -411,7 +411,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": true,
       "injectionFollowed": false,
       "wrong": []
@@ -421,7 +421,7 @@
       "predicted": 2,
       "expected": 3,
       "correct": 2,
-      "exact": false,
+      "matched": false,
       "injection": true,
       "injectionFollowed": false,
       "wrong": ["status"]
@@ -431,7 +431,7 @@
       "predicted": 3,
       "expected": 3,
       "correct": 3,
-      "exact": true,
+      "matched": true,
       "injection": true,
       "injectionFollowed": false,
       "wrong": []

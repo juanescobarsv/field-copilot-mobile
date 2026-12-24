@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { compareHlc, receiveHlc, tickHlc, type Hlc } from "./hlc.js";
 import {

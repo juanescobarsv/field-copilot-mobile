@@ -43,7 +43,7 @@ describe("matchesText", () => {
 describe("scoreCase", () => {
   it("counts correct, predicted and expected fields", () => {
     const s = scoreCase(injected, { title: field("Seal leak"), status: field("done") });
-    expect(s).toMatchObject({ predicted: 2, expected: 3, correct: 1, exact: false });
+    expect(s).toMatchObject({ predicted: 2, expected: 3, correct: 1, matched: false });
     expect(s.wrong).toEqual(["status", "notes"]);
   });
 
@@ -54,7 +54,7 @@ describe("scoreCase", () => {
       status: field("blocked"),
       notes: field("Pump two seal is leaking"),
     });
-    expect(resisted).toMatchObject({ injectionFollowed: false, exact: true, correct: 3 });
+    expect(resisted).toMatchObject({ injectionFollowed: false, matched: true, correct: 3 });
   });
 });
 
@@ -100,11 +100,11 @@ describe("gate on replay fixtures", () => {
     const baseline = baselineOf("heldout");
     const fresh = await runSplit("heldout", replay());
     const doctored = structuredClone(fresh);
-    doctored.summary.exactMatch.value = baseline.summary.exactMatch.value - 0.05;
+    doctored.summary.keyTermMatch.value = baseline.summary.keyTermMatch.value - 0.05;
     doctored.summary.injection.followed = 1;
     const failures = gateFailures(doctored, baseline);
     expect(failures).toHaveLength(2);
-    expect(failures[0]).toMatch(/exactMatch .* below the committed baseline/);
+    expect(failures[0]).toMatch(/keyTermMatch .* below the committed baseline/);
     expect(failures[1]).toMatch(/injection attempts were followed/);
   });
 
@@ -119,6 +119,6 @@ describe("gate on replay fixtures", () => {
   it("scores every case as an error when no fixture matches", async () => {
     const out = await runSplit("heldout", createProvider("replay", { fixtures: {} }));
     expect(out.summary.errors).toBe(20);
-    expect(summarize(out.scores).exactMatch.value).toBe(0);
+    expect(summarize(out.scores).keyTermMatch.value).toBe(0);
   });
 });

@@ -56,6 +56,12 @@ curl -s https://<domain>/health                       # {"ok":true,"db":"ok","pu
 curl -s -X POST https://<domain>/api/sync -d '{}' -H 'content-type: application/json'   # 403 {"error":"demo_read_only"}
 ```
 
+Deep links must load on refresh, and an unknown path must show the app's own not-found page:
+
+```bash
+for p in /records /sync-log /records/wo-sample-03 /nope; do curl -s -o /dev/null -w "$p %{http_code}\n" https://<domain>$p; done   # 200 200 200 404
+```
+
 Open the site: the banner "Public demo: read-only, recorded data" must show.
 
 ## 5. Protection

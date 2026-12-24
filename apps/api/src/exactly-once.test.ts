@@ -16,7 +16,7 @@ import {
   type SyncStore,
   type SyncTransport,
 } from "@field/shared";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import { migrate } from "./db/migrate.js";
