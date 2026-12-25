@@ -16,6 +16,9 @@ export const MAX_WS_PAYLOAD_BYTES = 16 * 1024;
 
 export const WS_IDLE_MS = 60_000;
 
+/** Neon suspends an idle database; the first connection waits for it to wake, which can take seconds. */
+export const DB_CONNECT_TIMEOUT_MS = 10_000;
+
 export type AppOptions = {
   env: Pick<Env, "DATABASE_URL" | "LOG_LEVEL">;
   logStream?: Writable;
@@ -54,7 +57,10 @@ export async function buildApp({
     for (const method of [r.method].flat()) routes.push({ method, url: r.url });
   });
   app.decorate("routes", routes);
-  const pool = new pg.Pool({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 1500 });
+  const pool = new pg.Pool({
+    connectionString: env.DATABASE_URL,
+    connectionTimeoutMillis: DB_CONNECT_TIMEOUT_MS,
+  });
   pool.on("error", (err) => app.log.warn({ err }, "idle db client error"));
   if (publicDemo) {
     pool.on("connect", (client) => {
