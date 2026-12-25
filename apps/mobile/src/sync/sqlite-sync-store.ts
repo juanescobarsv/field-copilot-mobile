@@ -1,9 +1,27 @@
 import { z } from "zod";
-import { mergePulled, type SyncStore } from "@field/shared";
-import { insertWorkOrder, migrate, readOutbox } from "../db/schema";
+import {
+  mergePulled,
+  type Mutation,
+  type PulledRecord,
+  type SyncStore,
+  type WorkOrder,
+} from "@field/shared";
+import { insertWorkOrder, migrate, readOutbox, readSetAside } from "../db/schema";
 import type { SqlDb } from "../db/sql-db";
 
 const CursorRow = z.object({ value: z.string() });
+
+const targetOf = (m: Mutation) =>
+  JSON.stringify([m.workOrderId, m.field, "itemId" in m ? m.itemId : null]);
+
+/** Refused edits stay visible like queued ones, unless one is too broken to merge. */
+function mergeLocal(pulled: PulledRecord, refused: Mutation[], queued: Mutation[]): WorkOrder {
+  try {
+    return mergePulled(pulled, [...refused, ...queued]);
+  } catch {
+    return mergePulled(pulled, queued);
+  }
+}
 
 export function createSqliteSyncStore(db: SqlDb, nowMs: () => number): SyncStore {
   migrate(db);
@@ -16,12 +34,15 @@ export function createSqliteSyncStore(db: SqlDb, nowMs: () => number): SyncStore
     },
     setAside(m, reason) {
       db.transaction(() => {
+        db.run("DELETE FROM outbox WHERE mutation_id = ?", [m.mutationId]);
+        // The field was edited again while the push was in flight: that edit replaces this one.
+        // The outbox is in edit order and this edit left from its front, so any match is newer.
+        if (readOutbox(db).some((queued) => targetOf(queued) === targetOf(m))) return;
         db.run(
           `INSERT OR REPLACE INTO set_aside (mutation_id, work_order_id, field, mutation, reason, created_at)
            VALUES (?, ?, ?, ?, ?, ?)`,
           [m.mutationId, m.workOrderId, m.field, JSON.stringify(m), reason, nowMs()],
         );
-        db.run("DELETE FROM outbox WHERE mutation_id = ?", [m.mutationId]);
       });
     },
     getCursor() {
@@ -35,9 +56,10 @@ export function createSqliteSyncStore(db: SqlDb, nowMs: () => number): SyncStore
     },
     applyPulled(records) {
       db.transaction(() => {
-        const pending = readOutbox(db);
+        const refused = readSetAside(db);
+        const queued = readOutbox(db);
         for (const r of records) {
-          insertWorkOrder(db, mergePulled(r, pending));
+          insertWorkOrder(db, mergeLocal(r, refused, queued));
           for (const reg of Object.values(r.registers)) {
             for (const entry of Object.values(reg.byNode)) {
               const hlc = JSON.stringify(entry.hlc);
