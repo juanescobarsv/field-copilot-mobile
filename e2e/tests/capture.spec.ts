@@ -95,6 +95,11 @@ test("a queued capture survives an API outage and a reload, and keeps the old no
   await page.getByRole("button", { name: /Play Backflow preventer/ }).click();
   await expect(page.getByText("Queued for extraction").first()).toBeVisible();
 
+  await page.setViewportSize({ width: 390, height: 844 });
+  const queuedText = page.getByText(/^Started on the leaking backflow preventer/);
+  await expect(queuedText).toBeVisible();
+  expect((await queuedText.boundingBox())?.width).toBeGreaterThan(300);
+
   await page.route("**/api/extract/stream", (route) => route.fulfill({ status: 503 }));
   await page.getByRole("switch", { name: "Offline mode" }).click();
   await expect(page.getByText("Failed: extraction stream failed: 503")).toBeVisible();

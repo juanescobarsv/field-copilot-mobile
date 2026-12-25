@@ -298,12 +298,18 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
           {waiting.length > 0 ? (
             <Panel title={QUEUED_LABEL}>
               {waiting.map((q) => (
-                <View key={q.id}>
-                  <Row
-                    label={q.finals.join(" ")}
-                    value={labelOf(q)}
-                    trailing={<StatusPill status="warning" label={QUEUED_LABEL} />}
-                  />
+                <View key={q.id} style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                  <View style={{ padding: 12, gap: 6 }}>
+                    <Text style={{ color: colors.text, fontFamily: fonts.sans, fontSize: 14 }}>
+                      {q.finals.join(" ")}
+                    </Text>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                      <Text style={{ color: colors.text2, fontFamily: fonts.mono, fontSize: 12 }}>
+                        {labelOf(q)}
+                      </Text>
+                      <StatusPill status="warning" label={QUEUED_LABEL} />
+                    </View>
+                  </View>
                   {stuck ? (
                     <View style={{ flexDirection: "row", gap: 8, padding: 12 }}>
                       <Button
