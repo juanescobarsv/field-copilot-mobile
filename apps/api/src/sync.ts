@@ -22,6 +22,8 @@ import { AppError } from "./errors.js";
 
 const MAX_BATCH = 500;
 const PULL_LIMIT = 200;
+/** Advisory lock key, held while a push takes sequence values and until it commits. */
+const SEQ_LOCK = 7_316_001;
 
 const SCALAR_FIELDS = {
   title: z.string(),
@@ -235,6 +237,9 @@ export async function syncRoutes(app: FastifyInstance, opts: { clock: Clock }) {
         acks.push({ mutationId: m.mutationId, status: "applied" });
       }
 
+      // Sequence order must equal commit order, or a pull could store a cursor past a row that is not
+      // visible yet. Rows are locked before this, so a holder never waits for another push.
+      if (touched.size > 0) await client.query("SELECT pg_advisory_xact_lock($1)", [SEQ_LOCK]);
       for (const id of touched) {
         const row = rows.get(id);
         const record = records.get(id);
@@ -257,6 +262,9 @@ export async function syncRoutes(app: FastifyInstance, opts: { clock: Clock }) {
       [cursor, PULL_LIMIT],
     );
     const last = res.rows.at(-1);
+    const newest = await app.db.query<{ head: string }>(
+      "SELECT COALESCE(max(seq), 0) AS head FROM work_orders",
+    );
     // Read after the records: a conflict that lands in between moves its record past this cursor.
     const conflicts =
       node === undefined || !last
@@ -269,6 +277,7 @@ export async function syncRoutes(app: FastifyInstance, opts: { clock: Clock }) {
     return {
       records: res.rows.map((r) => ({ workOrder: toWorkOrder(r), registers: r.field_hlc })),
       cursor: last ? Number(last.seq) : cursor,
+      head: Number(newest.rows[0]?.head ?? 0),
       conflicts,
     };
   });

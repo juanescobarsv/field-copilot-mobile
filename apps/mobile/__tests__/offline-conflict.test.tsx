@@ -24,6 +24,7 @@ import { ThemeProvider, type ThemeStorage } from "../src/theme";
 import { openNodeDb, type NodeDb } from "./support/node-db";
 
 jest.mock("expo-router", () => ({
+  Link: jest.requireActual<typeof import("react-native")>("react-native").Text,
   useLocalSearchParams: () => ({ id: "wo-1" }),
   useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
 }));

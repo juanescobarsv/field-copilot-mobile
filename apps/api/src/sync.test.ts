@@ -7,7 +7,11 @@ import { createTestDb, type TestDb } from "./test-db.js";
 const NOW = 1_700_000_000_000;
 const MINUTE = 60_000;
 
-type Pulled = { records: { workOrder: { id: string; title: string } }[]; cursor: number };
+type Pulled = {
+  records: { workOrder: { id: string; title: string } }[];
+  cursor: number;
+  head: number;
+};
 
 function setMutation(
   id: string,
@@ -253,6 +257,62 @@ describe("sync endpoints", () => {
 
     await push([setMutation("p-3", "dev-a", NOW - 100, "title", "One again", "wo-pull-1")]);
     expect(ids(await pull(second.cursor))).toEqual(["wo-pull-1"]);
+  });
+
+  it("never hands out a cursor past a write that is not committed yet", async () => {
+    const waitingFor = async (n: number, orDone: () => boolean) => {
+      for (let i = 0; i < 200 && !orDone(); i++) {
+        const res = await db.pool.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM pg_stat_activity
+           WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        if ((res.rows[0]?.n ?? 0) >= n) return;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+    };
+    await push([setMutation("lc-0", "dev-a", NOW - 300, "title", "Old", "wo-slow")]);
+    // Stops a push after it took its sequence value and before it commits.
+    await db.pool.query(
+      `CREATE FUNCTION stall() RETURNS trigger LANGUAGE plpgsql AS
+         'BEGIN PERFORM pg_advisory_xact_lock(4242, 1); RETURN NULL; END';
+       CREATE TRIGGER stall AFTER UPDATE ON work_orders
+         FOR EACH ROW WHEN (NEW.id = 'wo-slow') EXECUTE FUNCTION stall()`,
+    );
+    const holder = await db.pool.connect();
+    let slow: ReturnType<typeof push> | undefined;
+    let quick: ReturnType<typeof push> | undefined;
+    let between: Pulled;
+    try {
+      await holder.query("SELECT pg_advisory_lock(4242, 1)");
+      slow = push([setMutation("lc-1", "dev-a", NOW - 200, "title", "New", "wo-slow")]);
+      void slow.then(() => undefined);
+      await waitingFor(1, () => false);
+      let quickDone = false;
+      quick = push([setMutation("lc-2", "dev-b", NOW - 200, "title", "Quick", "wo-quick")]);
+      void quick.then(() => (quickDone = true));
+      await waitingFor(2, () => quickDone);
+      between = await pull(0);
+      expect(between.records.find((r) => r.workOrder.id === "wo-slow")?.workOrder.title).toBe(
+        "Old",
+      );
+    } finally {
+      await holder.query("SELECT pg_advisory_unlock(4242, 1)");
+      holder.release();
+      await Promise.all([slow, quick]);
+      await db.pool.query("DROP TRIGGER stall ON work_orders; DROP FUNCTION stall()");
+    }
+    const after = await pull(between.cursor);
+    expect(ids(after).sort()).toEqual(["wo-quick", "wo-slow"]);
+  }, 15_000);
+
+  it("reports the newest sequence value, so a device can tell that the server started over", async () => {
+    const all = await pull(0);
+    expect(all.head).toBe(all.cursor);
+    expect(await pull(all.cursor + 500)).toMatchObject({
+      records: [],
+      cursor: all.cursor + 500,
+      head: all.head,
+    });
   });
 
   it("rejects a malformed mutation with 400 and the issue path", async () => {

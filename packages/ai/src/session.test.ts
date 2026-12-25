@@ -182,6 +182,47 @@ describe("extraction session", () => {
     expect(f2.at(-1)).toMatchObject({ code: "limit_exceeded" });
   });
 
+  it("keeps every sentence and the end of a long dictation behind a slow call", async () => {
+    const seen: string[] = [];
+    let release: () => void = () => {};
+    const provider: LlmProvider = {
+      name: "fake",
+      async complete(req) {
+        seen.push(req.replay.input);
+        if (seen.length === 1) await new Promise<void>((r) => (release = r));
+        return {
+          text: reply({ title }),
+          usage: { inputTokens: 0, outputTokens: 0 },
+          model: "m",
+          provider: "fake",
+          latencyMs: 0,
+        };
+      },
+    };
+    const frames: ServerFrame[] = [];
+    const session = createExtractionSession({
+      provider,
+      send: (f) => frames.push(f),
+      now: () => 0,
+    });
+    // A capture recorded offline arrives in one burst, and live speech sends many partials.
+    const finals = Array.from({ length: 50 }, (_, i) => `s${i}`);
+    const all = [session.handle({ type: "start" })];
+    for (const text of finals) {
+      for (let i = 0; i < 20; i++) all.push(session.handle({ type: "partial", text: `${text}?` }));
+      all.push(session.handle({ type: "final", text }));
+    }
+    all.push(session.handle({ type: "partial", text: "last" }));
+    all.push(session.handle({ type: "partial", text: "last words" }));
+    all.push(session.handle({ type: "end" }));
+    await tick();
+    release();
+    await Promise.all(all);
+    expect(frames.filter((f) => f.type === "error")).toEqual([]);
+    expect(seen.at(-1)).toBe([...finals, "last words"].join(" "));
+    expect(frames.filter((f) => f.type === "done")).toHaveLength(1);
+  });
+
   it("close aborts the in-flight provider call and sends nothing afterwards", async () => {
     let observed: AbortSignal | undefined;
     const provider: LlmProvider = {
