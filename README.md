@@ -1,5 +1,7 @@
 # Field Copilot (mobile): offline-first dictation to work-order records
 
+Turns a dictated update into a work-order record and keeps edits working offline. Property tests in CI check that every queued edit applies exactly once after reconnect.
+
 ![CI](https://github.com/juanescobarSV/field-copilot-mobile/actions/workflows/ci.yml/badge.svg) ![version](https://img.shields.io/badge/version-v1.0.0-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
 > **Portfolio:** this is one of ten projects. Case studies, architecture diagrams and proof for all of them: https://juanescobar.vercel.app
