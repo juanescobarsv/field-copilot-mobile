@@ -17,16 +17,21 @@ function globalHeaders(): Map<string, string> {
 }
 
 describe("vercel.json routes", () => {
-  it("serves deep links: clean URLs and a page for /records/:id", () => {
+  it("serves deep links with rewrites and keeps the API function reachable", () => {
     const config = JSON.parse(readFileSync(path.join(root, "vercel.json"), "utf8")) as {
       cleanUrls?: boolean;
       rewrites: { source: string; destination: string }[];
     };
-    expect(config.cleanUrls).toBe(true);
-    expect(config.rewrites).toContainEqual({
-      source: "/records/:id",
-      destination: "/record-detail",
-    });
+    // cleanUrls turns the rewrite target /api/index.mjs into a redirect, which took the API down.
+    expect(config.cleanUrls).toBeUndefined();
+    for (const [source, destination] of [
+      ["/health", "/api/index.mjs"],
+      ["/records", "/records.html"],
+      ["/sync-log", "/sync-log.html"],
+      ["/records/:id", "/record-detail.html"],
+    ]) {
+      expect(config.rewrites).toContainEqual({ source, destination });
+    }
   });
 });
 

@@ -2,7 +2,6 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm turbo run build --filter=@field/mobile... --filter=@field/api...",
   "outputDirectory": "apps/mobile/dist",
-  "cleanUrls": true,
   "functions": {
     "api/index.mjs": {
       "maxDuration": 60,
@@ -12,7 +11,9 @@
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api/index.mjs" },
     { "source": "/health", "destination": "/api/index.mjs" },
-    { "source": "/records/:id", "destination": "/record-detail" }
+    { "source": "/records/:id", "destination": "/record-detail.html" },
+    { "source": "/records", "destination": "/records.html" },
+    { "source": "/sync-log", "destination": "/sync-log.html" }
   ],
   "headers": [
     {
