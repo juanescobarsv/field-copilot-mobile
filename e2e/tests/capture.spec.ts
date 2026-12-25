@@ -74,3 +74,48 @@ for (const scheme of ["light", "dark"] as const) {
     });
   });
 }
+
+test("a queued capture survives an API outage and a reload, and keeps the old notes", async ({
+  page,
+  apiUrl,
+}) => {
+  const records = async () => {
+    const res = await fetch(`${apiUrl}/api/sync?cursor=0`);
+    type Order = { id: string; notes: string; transcript: string };
+    return ((await res.json()) as { records: { workOrder: Order }[] }).records.map(
+      (r) => r.workOrder,
+    );
+  };
+  await page.goto("/");
+  await waitForHydration(page);
+  await expect(page.getByText("Selected", { exact: true })).toBeVisible();
+  const before = await records();
+
+  await page.getByRole("switch", { name: "Offline mode" }).click();
+  await page.getByRole("button", { name: /Play Backflow preventer/ }).click();
+  await expect(page.getByText("Queued for extraction").first()).toBeVisible();
+
+  await page.route("**/api/extract/stream", (route) => route.fulfill({ status: 503 }));
+  await page.getByRole("switch", { name: "Offline mode" }).click();
+  await expect(page.getByText("Failed: extraction stream failed: 503")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(1);
+  expect(await blockingViolations(page, "light")).toEqual([]);
+
+  await page.unroute("**/api/extract/stream");
+  await page.reload();
+  await waitForHydration(page);
+  await expect(page.getByRole("button", { name: "Accept" })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Accept" }).click();
+  await expect(page.getByText(/^Saved \d+ changes? to/)).toBeVisible();
+  await expect(page.getByText("Queued for extraction")).toHaveCount(0);
+
+  await expect
+    .poll(async () => (await records()).filter((r) => r.transcript.includes("backflow")).length, {
+      timeout: 15_000,
+    })
+    .toBe(1);
+  const after = (await records()).find((r) => r.transcript.includes("backflow"));
+  const old = before.find((r) => r.id === after?.id)?.notes ?? "";
+  expect(old).not.toBe("");
+  expect(after?.notes.startsWith(`${old}\n`)).toBe(true);
+});

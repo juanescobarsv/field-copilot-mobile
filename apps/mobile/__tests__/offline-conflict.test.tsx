@@ -155,7 +155,7 @@ describe("offline capture and conflicts", () => {
         { type: "end" },
       ]),
     );
-    expect(model.view.getState().queued).toHaveLength(0);
+    expect(model.view.getState().queued).toHaveLength(1);
     await act(async () =>
       events.onFrame({
         type: "field",
@@ -166,7 +166,8 @@ describe("offline capture and conflicts", () => {
       }),
     );
     await act(async () => events.onFrame({ type: "done", latencyMs: 1, calls: 1, repairs: 0 }));
-    expect(screen.getByRole("button", { name: "Accept" })).toBeTruthy();
+    await press("Accept");
+    expect(model.view.getState().queued).toHaveLength(0);
   });
 
   it("turning the switch off while the network is down keeps the queue", async () => {
@@ -190,14 +191,16 @@ describe("offline capture and conflicts", () => {
     expect(model.view.getState().queued).toHaveLength(2);
     await act(async () => model.setOffline(false));
     expect(connects).toBe(1);
-    expect(model.view.getState().queued).toHaveLength(1);
+    expect(screen.getAllByText(QUEUED_LABEL)).toHaveLength(2);
+    expect(model.view.getState().queued).toHaveLength(2);
   });
 
-  it("an online play connects at once and queues nothing", async () => {
+  it("an online play connects at once, shows no queue and is stored until accepted", async () => {
     await show(<CaptureScreen deps={deps()} />);
     await play();
     expect(connects).toBe(1);
-    expect(model.view.getState().queued).toHaveLength(0);
+    expect(screen.queryByText(QUEUED_LABEL)).toBeNull();
+    expect(model.view.getState().queued.map((q) => q.finals)).toEqual([finalTexts(fixture)]);
   });
 
   it("Records says offline instead of loading when no records exist yet", async () => {
@@ -220,7 +223,7 @@ describe("offline capture and conflicts", () => {
             workOrderId: "wo-1",
             field: "status",
             winnerMutationId: "w",
-            loserMutationId: "l",
+            loserMutationId: `l-${node}`,
             loserNode: node,
           },
         ],

@@ -21,11 +21,11 @@ function own<T>(map: Record<string, T>, key: string): T | undefined {
   return Object.hasOwn(map, key) ? map[key] : undefined;
 }
 
-function registerKey(m: Mutation): string {
+export function registerKey(m: Mutation): string {
   return "itemId" in m ? `${m.field}/${m.itemId}` : m.field;
 }
 
-function winnerOf(reg: Register): Entry {
+export function winnerOf(reg: Register): Entry {
   let best: Entry | undefined;
   for (const e of Object.values(reg.byNode)) if (!best || beats(e, best)) best = e;
   if (!best) throw new Error("empty register");
@@ -43,6 +43,9 @@ function conflictsOfRegister(workOrderId: string, reg: Register): Conflict[] {
       winnerMutationId: winner.mutationId,
       loserMutationId: e.mutationId,
       loserNode: node,
+      winnerNode: winner.hlc.node,
+      winner: { hlc: winner.hlc, value: winner.value ?? null },
+      loser: { hlc: e.hlc, value: e.value ?? null },
     }));
 }
 
@@ -54,6 +57,10 @@ export function conflictsOf(record: MergeRecord): Conflict[] {
     );
 }
 
+/**
+ * Applies one write. It reports a conflict when the write loses, or when it replaces a write from
+ * another node that its author had not seen. Replacing a value the author had seen is a plain edit.
+ */
 export function applyMutation(
   record: MergeRecord,
   mutation: Mutation,
@@ -80,7 +87,12 @@ export function applyMutation(
   const conflict = conflictsOfRegister(record.id, register).find(
     (c) => !known.has(c.loserMutationId),
   );
-  return conflict ? { record: next, conflict } : { record: next };
+  const replacedOnPurpose =
+    conflict?.loser !== undefined &&
+    conflict.winnerMutationId === mutation.mutationId &&
+    mutation.seen !== undefined &&
+    compareHlc(conflict.loser.hlc, mutation.seen) <= 0;
+  return conflict && !replacedOnPurpose ? { record: next, conflict } : { record: next };
 }
 
 export function scalarValue(record: MergeRecord, field: string): unknown {

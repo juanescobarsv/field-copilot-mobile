@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Mutation, WorkOrder } from "@field/shared";
+import { HlcSchema, Mutation, WorkOrder, type Hlc } from "@field/shared";
 import type { SqlDb } from "./sql-db";
 
 const SCHEMA = `
@@ -46,6 +46,10 @@ CREATE TABLE IF NOT EXISTS conflict_log (
   seen INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS seen_registers (
+  work_order_id TEXT PRIMARY KEY NOT NULL,
+  hlcs TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY NOT NULL,
   value TEXT NOT NULL
@@ -70,6 +74,43 @@ export function migrate(db: SqlDb): void {
   db.exec(`CREATE INDEX IF NOT EXISTS conflict_log_winner ON conflict_log (winner_mutation_id);
 CREATE INDEX IF NOT EXISTS conflict_log_loser ON conflict_log (loser_mutation_id);
 CREATE INDEX IF NOT EXISTS conflict_log_order ON conflict_log (work_order_id);`);
+}
+
+const MetaRow = z.object({ value: z.string() });
+
+export function readMeta(db: SqlDb, key: string): string | undefined {
+  const row = db.all("SELECT value FROM meta WHERE key = ?", [key])[0];
+  return row === undefined ? undefined : MetaRow.parse(row).value;
+}
+
+export function writeMeta(db: SqlDb, key: string, value: string): void {
+  db.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [key, value]);
+}
+
+/** `hlc` is the clock of this device; `observed_hlc` is the newest write the server is known to hold. */
+export function readHlc(db: SqlDb, key: "hlc" | "observed_hlc"): Hlc {
+  const stored = readMeta(db, key);
+  return stored === undefined
+    ? { wall: 0, counter: 0, node: readMeta(db, "node_id") ?? "unknown" }
+    : HlcSchema.parse(JSON.parse(stored));
+}
+
+export const writeHlc = (db: SqlDb, key: "hlc" | "observed_hlc", hlc: Hlc): void =>
+  writeMeta(db, key, JSON.stringify(hlc));
+
+const SeenHlcs = z.record(z.string(), HlcSchema);
+
+/** The newest write per register in the last pulled version of a record. */
+export function readSeen(db: SqlDb, workOrderId: string): Record<string, Hlc> {
+  const row = db.all("SELECT hlcs FROM seen_registers WHERE work_order_id = ?", [workOrderId])[0];
+  return row === undefined ? {} : SeenHlcs.parse(JSON.parse((row as { hlcs: string }).hlcs));
+}
+
+export function writeSeen(db: SqlDb, workOrderId: string, hlcs: Record<string, Hlc>): void {
+  db.run("INSERT OR REPLACE INTO seen_registers (work_order_id, hlcs) VALUES (?, ?)", [
+    workOrderId,
+    JSON.stringify(hlcs),
+  ]);
 }
 
 const WorkOrderRow = z.object({

@@ -35,9 +35,12 @@ export type ConflictEntry = {
   rule: string;
 };
 
+/** A capture is kept here from the first word until the user accepts or discards it. */
 export type QueuedCapture = {
   id: string;
+  /** Empty when no record existed yet. */
   targetId: string;
+  /** Empty for text dictated on the device. */
   fixtureId: string;
   finals: string[];
 };
@@ -78,8 +81,9 @@ export type AppModel = {
   requestSync(): void;
   editField: LocalStore["editField"];
   setOffline(offline: boolean): void;
-  queueCapture(capture: Omit<QueuedCapture, "id">): void;
-  takeQueued(): QueuedCapture | undefined;
+  queueCapture(capture: Omit<QueuedCapture, "id">): QueuedCapture;
+  addToCapture(id: string, final: string): void;
+  removeCapture(id: string): void;
   markSeen(workOrderId: string): void;
   simulateDeviceB(workOrderId: string, status: string): Promise<void>;
   onSyncEvent(e: SyncEvent): void;
@@ -136,6 +140,8 @@ function describeEvent(e: SyncEvent): string {
       return "Offline: changes stay queued";
     case "push":
       return `Pushed ${e.sent}, acked ${e.acked}, conflicts ${e.conflicts}`;
+    case "restamped":
+      return `Device clock was ahead: ${e.edits} ${e.edits === 1 ? "edit" : "edits"} now use server time`;
     case "rejected":
       return `Server refused ${e.field} on ${e.workOrderId}: ${e.error}`;
     case "pull":
@@ -242,12 +248,16 @@ export function createAppModel({ db, clock, newId, remotePush }: AppModelDeps): 
       if (offline) void engine?.requestSync();
     },
     queueCapture(capture) {
-      writeQueue([...view.getState().queued, { id: newId(), ...capture }]);
+      const item = { id: newId(), ...capture };
+      writeQueue([...view.getState().queued, item]);
+      return item;
     },
-    takeQueued() {
-      const [first, ...rest] = view.getState().queued;
-      if (first) writeQueue(rest);
-      return first;
+    addToCapture(id, final) {
+      const add = (q: QueuedCapture) => (q.id === id ? { ...q, finals: [...q.finals, final] } : q);
+      writeQueue(view.getState().queued.map(add));
+    },
+    removeCapture(id) {
+      writeQueue(view.getState().queued.filter((q) => q.id !== id));
     },
     markSeen(workOrderId) {
       db.run("UPDATE conflict_log SET seen = 1 WHERE work_order_id = ?", [workOrderId]);
@@ -282,7 +292,13 @@ export function createAppModel({ db, clock, newId, remotePush }: AppModelDeps): 
             }
           : {}),
         ...(e.type === "idle"
-          ? { failures: 0, lastError: null, initialSync: "done", offline: false }
+          ? {
+              failures: 0,
+              lastError: null,
+              initialSync: "done",
+              // The cycle may have ended after the network or the switch went off.
+              offline: engine ? !engine.isOnline() : false,
+            }
           : {}),
         ...(e.type === "offline" ? { offline: true } : {}),
       });

@@ -196,6 +196,46 @@ describe("sync endpoints", () => {
     expect(log.rowCount).toBe(0);
   });
 
+  it("hands a conflict to both devices on pull, with both values, and to no one else", async () => {
+    await push([setMutation("cf-a", "dev-a", NOW - 500, "notes", "cracked", "wo-told")]);
+    // Pushed twice: the device never got the first response.
+    for (let i = 0; i < 2; i++) {
+      await push([setMutation("cf-b", "dev-b", NOW - 400, "notes", "fine", "wo-told")]);
+    }
+    const conflictsFor = async (query: string) =>
+      (await app.inject({ url: `/api/sync?cursor=0${query}` }))
+        .json<{ conflicts: { workOrderId: string }[] }>()
+        .conflicts.filter((c) => c.workOrderId === "wo-told");
+    const told = {
+      field: "notes",
+      winnerMutationId: "cf-b",
+      loserMutationId: "cf-a",
+      winnerNode: "dev-b",
+      loserNode: "dev-a",
+      winner: { value: "fine" },
+      loser: { value: "cracked" },
+    };
+    for (const node of ["dev-a", "dev-b"]) {
+      const got = await conflictsFor(`&node=${node}`);
+      expect(got).toHaveLength(1);
+      expect(got[0]).toMatchObject(told);
+    }
+    expect(await conflictsFor("&node=dev-c")).toEqual([]);
+    expect(await conflictsFor("")).toEqual([]);
+  });
+
+  it("does not log an edit whose author had seen the value it replaces", async () => {
+    const first = setMutation("sn-a", "dev-a", NOW - 500, "notes", "one", "wo-seen");
+    await push([first]);
+    const later = setMutation("sn-b", "dev-b", NOW - 400, "notes", "two", "wo-seen");
+    const res = await push([{ ...later, seen: first.hlc }]);
+    expect(res.json().conflicts).toEqual([]);
+    const blind = setMutation("sn-c", "dev-c", NOW - 300, "notes", "three", "wo-seen");
+    const second = await push([{ ...blind, seen: first.hlc }]);
+    expect(second.json().conflicts).toHaveLength(1);
+    expect(second.json().conflicts[0]).toMatchObject({ loserMutationId: "sn-b" });
+  });
+
   it("pull with a cursor returns only records changed after it", async () => {
     await push([setMutation("p-1", "dev-a", NOW - 300, "title", "One", "wo-pull-1")]);
     const first = await pull(0);
@@ -240,7 +280,7 @@ describe("sync endpoints", () => {
     const skewed = setMutation("s-1", "dev-a", NOW + 5 * MINUTE + 1, "title", "x", "wo-skew");
     const res = await push([setMutation("s-0", "dev-a", NOW, "title", "ok", "wo-skew"), skewed]);
     expect(res.statusCode).toBe(409);
-    expect(res.json().error.code).toBe("clock_skew");
+    expect(res.json().error).toMatchObject({ code: "clock_skew", serverTime: NOW });
     expect(await row("wo-skew")).toBeUndefined();
 
     const edge = await push([

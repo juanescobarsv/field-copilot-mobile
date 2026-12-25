@@ -45,11 +45,18 @@ export function demoTransport(remote: SyncTransport, demo: DemoSwitch): SyncTran
         throw new Error(DEMO_PUSH_REFUSED, { cause: err });
       }
     },
-    pull: (cursor) => remote.pull(cursor),
+    pull: (cursor, node) => remote.pull(cursor, node),
   };
 }
 
-/** Hides the outbox from the engine in demo mode so pulls keep running; edits stay on the device. */
+/**
+ * Hides the outbox from the engine in demo mode so pulls keep running; edits stay on the device.
+ * Nothing is pushed, so no conflict can name this device, and pulls without an id share a cache.
+ */
 export function demoStore(store: SyncStore, demo: Pick<DemoSwitch, "isDemo">): SyncStore {
-  return { ...store, readOutbox: (limit) => (demo.isDemo() ? [] : store.readOutbox(limit)) };
+  return {
+    ...store,
+    readOutbox: (limit) => (demo.isDemo() ? [] : store.readOutbox(limit)),
+    nodeId: () => (demo.isDemo() ? undefined : store.nodeId()),
+  };
 }

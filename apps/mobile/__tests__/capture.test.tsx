@@ -162,13 +162,13 @@ describe("CaptureScreen", () => {
     expect(outbox()).toHaveLength(0);
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Accept" })));
     const fields = outbox().map((r) => JSON.parse(String(r.mutation)).field);
-    expect(fields.sort()).toEqual(["status", "title"]);
+    expect(fields.sort()).toEqual(["status", "title", "transcript"]);
     const local = model.local.getState().orders[0]!;
     expect(local.title).toBe("My title");
     expect(local.status).toBe("done");
     expect(local.notes).toBe("old notes");
     expect(syncRequests).toBeGreaterThan(0);
-    expect(screen.getByText("Saved 2 changes to Old title")).toBeTruthy();
+    expect(screen.getByText("Saved 3 changes to Old title")).toBeTruthy();
   });
 
   it("does not offer accept before the stream is done", async () => {

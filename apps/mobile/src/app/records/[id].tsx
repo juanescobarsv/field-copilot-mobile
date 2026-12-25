@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { WorkOrderStatus } from "@field/shared";
+import { TRANSCRIPT_FIXTURES, WorkOrderStatus, finalTexts } from "@field/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useApp, useOrders, useView } from "../../app-context";
 import { pillFor } from "../../app-model";
@@ -20,6 +20,10 @@ import { useTheme } from "../../theme";
 import { fonts, statusLabel } from "../../tokens";
 
 const DEMO = process.env.EXPO_PUBLIC_DEMO !== "0";
+
+const FIXTURE_TEXTS = TRANSCRIPT_FIXTURES.map((f) => finalTexts(f).join(" "));
+const fromFixtures = (transcript: string) =>
+  transcript.split("\n").every((line) => FIXTURE_TEXTS.includes(line));
 
 const STATUS_OPTIONS = WorkOrderStatus.options;
 const nextStatus = (current: string) =>
@@ -141,7 +145,7 @@ export default function RecordDetail() {
           )}
         </Panel>
         {order.transcript ? (
-          <Panel title={order.sample ? "Transcript fixture" : "Transcript"}>
+          <Panel title={fromFixtures(order.transcript) ? "Transcript fixture" : "Transcript"}>
             <Text style={text}>{order.transcript}</Text>
           </Panel>
         ) : null}

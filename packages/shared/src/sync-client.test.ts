@@ -72,6 +72,7 @@ function memStore(initial: Mutation[] = []) {
   const aside: { id: string; reason: string }[] = [];
   let cursor = 0;
   const store: SyncStore = {
+    nodeId: () => "a",
     readOutbox: (limit) => outbox.slice(0, limit),
     ack(ids) {
       for (const id of ids) {
@@ -87,6 +88,7 @@ function memStore(initial: Mutation[] = []) {
       for (const r of records) orders.set(r.workOrder.id, mergePulled(r, outbox));
     },
     addConflicts() {},
+    restampSkewed: () => 0,
     setAside(m, reason) {
       store.ack([m.mutationId]);
       aside.push({ id: m.mutationId, reason });
@@ -241,6 +243,37 @@ describe("sync engine", () => {
     await engine.requestSync();
     expect(calls).toBeGreaterThan(0);
     expect(outbox).toHaveLength(0);
+  });
+
+  it("says so when the network drops, once, and not when it was already offline", () => {
+    const events: SyncEvent[] = [];
+    const transport: SyncTransport = {
+      push: async () => Promise.reject(),
+      pull: async () => emptyPull,
+    };
+    const { store } = memStore();
+    const { timers } = manualTimers();
+    const engine = createSyncEngine({ store, transport, timers, onEvent: (e) => events.push(e) });
+    engine.setNetOnline(false);
+    engine.setNetOnline(false);
+    expect(events).toEqual([{ type: "offline" }]);
+  });
+
+  it("stamps a wrong-clock batch again once, then backs off instead of looping", async () => {
+    const t = manualTimers();
+    const { store, outbox } = memStore([setMut("m1", "a", 10, "x")]);
+    let pushes = 0;
+    store.restampSkewed = () => 1;
+    const transport = createHttpTransport("http://x", async (_url, init) => {
+      if (init?.method !== "POST") return Response.json(emptyPull);
+      pushes++;
+      const error = { code: "clock_skew", message: "ahead", serverTime: 5 };
+      return Response.json({ error }, { status: 409 });
+    });
+    await createSyncEngine({ store, transport, timers: t.timers }).requestSync();
+    expect(pushes).toBe(2);
+    expect(outbox).toHaveLength(1);
+    expect(t.pending.size).toBe(1);
   });
 
   it("re-pulls rows that committed late with a lower seq", async () => {

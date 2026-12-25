@@ -1,8 +1,10 @@
 import {
   applyMutation,
+  Conflict,
   FollowUp,
   isStorable,
   listItems,
+  MAX_CLOCK_SKEW_MS,
   PartUsed,
   scalarValue,
   SEED_NODE,
@@ -10,16 +12,14 @@ import {
   StorableMutation,
   WorkOrderStatus,
   type Clock,
-  type Conflict,
   type MergeRecord,
   type WorkOrder,
 } from "@field/shared";
 import type { FastifyInstance } from "fastify";
-import type { PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { AppError } from "./errors.js";
 
-export const MAX_CLOCK_SKEW_MS = 5 * 60_000;
 const MAX_BATCH = 500;
 const PULL_LIMIT = 200;
 
@@ -59,7 +59,10 @@ const SyncBody = z
     });
   });
 
-const PullQuery = z.object({ cursor: z.coerce.number().int().nonnegative().default(0) });
+const PullQuery = z.object({
+  cursor: z.coerce.number().int().nonnegative().default(0),
+  node: z.string().min(1).refine(isStorable).optional(),
+});
 const ConflictsQuery = z.object({ workOrderId: z.string().min(1).refine(isStorable).optional() });
 
 type Row = {
@@ -154,11 +157,32 @@ async function logConflict(client: PoolClient, c: Conflict, now: number) {
       c.loserMutationId,
       JSON.stringify({
         loserNode: c.loserNode,
+        winnerNode: c.winnerNode,
+        winner: c.winner,
+        loser: c.loser,
         ...(c.itemId === undefined ? {} : { itemId: c.itemId }),
       }),
       now,
     ],
   );
+}
+
+/**
+ * The conflicts on these records that involve one device. The winner may arrive long after the
+ * loser was accepted, so a push response alone cannot tell the loser. Rows from before
+ * `winnerNode` was stored are left out: they also counted edits that replaced a value on purpose.
+ */
+async function conflictsFor(db: Pool, node: string, ids: string[]): Promise<Conflict[]> {
+  const res = await db.query<{ conflict: unknown }>(
+    `SELECT detail || jsonb_build_object('workOrderId', work_order_id, 'field', field,
+       'winnerMutationId', winner_mutation_id, 'loserMutationId', loser_mutation_id) AS conflict
+     FROM conflict_log
+     WHERE work_order_id = ANY($1) AND detail ? 'winnerNode'
+       AND (detail->>'loserNode' = $2 OR detail->>'winnerNode' = $2)
+     ORDER BY id`,
+    [ids, node],
+  );
+  return res.rows.map((r) => Conflict.parse(r.conflict));
 }
 
 export async function syncRoutes(app: FastifyInstance, opts: { clock: Clock }) {
@@ -173,6 +197,7 @@ export async function syncRoutes(app: FastifyInstance, opts: { clock: Clock }) {
         409,
         "clock_skew",
         `mutation ${skewed.mutationId} is more than ${MAX_CLOCK_SKEW_MS / 60_000} minutes ahead of the server clock`,
+        { serverTime: now },
       );
     }
 
@@ -226,15 +251,25 @@ export async function syncRoutes(app: FastifyInstance, opts: { clock: Clock }) {
   });
 
   app.get("/api/sync", async (req) => {
-    const { cursor } = PullQuery.parse(req.query);
+    const { cursor, node } = PullQuery.parse(req.query);
     const res = await app.db.query<Row>(
       "SELECT * FROM work_orders WHERE seq > $1 ORDER BY seq LIMIT $2",
       [cursor, PULL_LIMIT],
     );
     const last = res.rows.at(-1);
+    // Read after the records: a conflict that lands in between moves its record past this cursor.
+    const conflicts =
+      node === undefined || !last
+        ? []
+        : await conflictsFor(
+            app.db,
+            node,
+            res.rows.map((r) => r.id),
+          );
     return {
       records: res.rows.map((r) => ({ workOrder: toWorkOrder(r), registers: r.field_hlc })),
       cursor: last ? Number(last.seq) : cursor,
+      conflicts,
     };
   });
 

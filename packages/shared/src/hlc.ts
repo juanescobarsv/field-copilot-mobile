@@ -22,3 +22,5 @@ export function tickHlc(prev: Hlc, nowMs: number): Hlc {
   if (nowMs > prev.wall) return { wall: nowMs, counter: 0, node: prev.node };
   return { wall: prev.wall, counter: prev.counter + 1, node: prev.node };
 }
+
+export const maxHlc = (a: Hlc, b: Hlc): Hlc => (compareHlc(a, b) >= 0 ? a : b);
