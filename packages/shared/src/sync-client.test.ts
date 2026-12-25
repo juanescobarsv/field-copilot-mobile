@@ -69,6 +69,7 @@ function manualTimers() {
 function memStore(initial: Mutation[] = []) {
   const outbox = [...initial];
   const orders = new Map<string, WorkOrder>();
+  const aside: { id: string; reason: string }[] = [];
   let cursor = 0;
   const store: SyncStore = {
     readOutbox: (limit) => outbox.slice(0, limit),
@@ -86,8 +87,12 @@ function memStore(initial: Mutation[] = []) {
       for (const r of records) orders.set(r.workOrder.id, mergePulled(r, outbox));
     },
     addConflicts() {},
+    setAside(m, reason) {
+      store.ack([m.mutationId]);
+      aside.push({ id: m.mutationId, reason });
+    },
   };
-  return { store, outbox, orders };
+  return { store, outbox, orders, aside };
 }
 
 const emptyPull: PullResponse = { records: [], cursor: 0 };
@@ -131,6 +136,54 @@ describe("sync engine", () => {
     expect(sentIds.length).toBeGreaterThanOrEqual(10);
     expect(new Set(sentIds.map((ids) => ids.join())).size).toBe(1);
   }, 10_000);
+
+  it("sets a refused edit aside and still delivers the ones around it, in order", async () => {
+    const t = manualTimers();
+    const all = Array.from({ length: 7 }, (_, i) => setMut(`m${i}`, "a", 10 + i, `v${i}`));
+    const { store, outbox, aside } = memStore(all);
+    const delivered: string[] = [];
+    const fetchImpl = async (url: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return new Response(JSON.stringify(emptyPull));
+      const { mutations } = JSON.parse(String(init.body)) as { mutations: Mutation[] };
+      if (mutations.some((m) => m.mutationId === "m2" || m.mutationId === "m5")) {
+        const error = { code: "validation_error", message: "invalid value" };
+        return new Response(JSON.stringify({ error }), { status: 400 });
+      }
+      delivered.push(...mutations.map((m) => m.mutationId));
+      const acks = mutations.map((m) => ({ mutationId: m.mutationId, status: "applied" }));
+      return new Response(JSON.stringify({ acks, conflicts: [] }));
+    };
+    const events: SyncEvent[] = [];
+    await createSyncEngine({
+      store,
+      transport: createHttpTransport("http://x", fetchImpl),
+      timers: t.timers,
+      onEvent: (e) => events.push(e),
+    }).requestSync();
+    expect(delivered).toEqual(["m0", "m1", "m3", "m4", "m6"]);
+    expect(aside.map((a) => a.id)).toEqual(["m2", "m5"]);
+    expect(aside[0]?.reason).toContain("validation_error");
+    expect(outbox).toEqual([]);
+    expect(events.filter((e) => e.type === "rejected")).toHaveLength(2);
+    expect(events.at(-1)).toEqual({ type: "idle" });
+  });
+
+  it("keeps edits queued on any other failure", async () => {
+    for (const [status, body] of [
+      [400, "<html>proxy</html>"],
+      [401, "{}"],
+      [409, JSON.stringify({ error: { code: "clock_skew", message: "ahead" } })],
+      [500, "{}"],
+    ] as const) {
+      const t = manualTimers();
+      const { store, outbox, aside } = memStore([setMut("m1", "a", 10, "x")]);
+      const transport = createHttpTransport("http://x", async () => new Response(body, { status }));
+      await createSyncEngine({ store, transport, timers: t.timers }).requestSync();
+      expect(outbox, String(status)).toHaveLength(1);
+      expect(aside).toEqual([]);
+      expect(t.pending.size).toBe(1);
+    }
+  });
 
   it("hands the pushed batch to addConflicts", async () => {
     const t = manualTimers();

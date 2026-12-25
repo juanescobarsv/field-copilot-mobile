@@ -56,7 +56,7 @@ flowchart LR
 ## Flows
 
 1. Dictate. A `TranscriptSource` emits timed segments (partial or final). The extraction client sends `start`, `partial`, `final`, `end` frames. The server runs `extractFields` on the cumulative transcript at each final-segment boundary and at `end`, diffs against the last emitted values, and streams `field {name, value, confidence, evidence}` frames, then `done {latencyMs, calls, repairs}`. The review step shows confidence and evidence; fields the user edits are locked against later frames. Accept writes one mutation per changed field.
-2. Offline. Every edit goes to SQLite and the outbox in one transaction. Offline captures store the transcript and wait as "Queued for extraction". On reconnect the sync client drains the outbox in order (same mutation ids on retry), pulls changed records since its cursor, and merges them with the same pure function the server uses. Server conflicts (a losing write) land in `conflict_log` and show in the Sync log screen.
+2. Offline. Every edit goes to SQLite and the outbox in one transaction. Offline captures store the transcript and wait as "Queued for extraction". On reconnect the sync client drains the outbox in order (same mutation ids on retry), pulls changed records since its cursor, and merges them with the same pure function the server uses. An edit the server refuses as invalid is set aside on the device ("Not synced") so the rest of the queue still goes out; editing the field again replaces it. Server conflicts (a losing write) land in `conflict_log` and show in the Sync log screen.
 3. Records. Today's records from SQLite, searched with `LIKE` over title, site, asset and notes, each with a sync status pill (synced, pending n, conflict). Deep link `/records/<id>`.
 
 ## Merge rule

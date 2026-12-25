@@ -1,12 +1,13 @@
 import {
   applyMutation,
   FollowUp,
+  isStorable,
   listItems,
-  Mutation,
   PartUsed,
   scalarValue,
   SEED_NODE,
   seedRegisters,
+  StorableMutation,
   WorkOrderStatus,
   type Clock,
   type Conflict,
@@ -42,7 +43,7 @@ const isScalar = (f: string): f is ScalarField => Object.hasOwn(SCALAR_FIELDS, f
 const isList = (f: string): f is ListField => Object.hasOwn(LIST_FIELDS, f);
 
 const SyncBody = z
-  .object({ mutations: z.array(Mutation).min(1).max(MAX_BATCH) })
+  .object({ mutations: z.array(StorableMutation).min(1).max(MAX_BATCH) })
   .superRefine((body, ctx) => {
     body.mutations.forEach((m, i) => {
       const bad = (path: string, message: string) =>
@@ -59,7 +60,7 @@ const SyncBody = z
   });
 
 const PullQuery = z.object({ cursor: z.coerce.number().int().nonnegative().default(0) });
-const ConflictsQuery = z.object({ workOrderId: z.string().min(1).optional() });
+const ConflictsQuery = z.object({ workOrderId: z.string().min(1).refine(isStorable).optional() });
 
 type Row = {
   id: string;

@@ -4,6 +4,7 @@ import net from "node:net";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildApp } from "./app.js";
 import { DEMO_READ_ROUTES, DEMO_REPLAY_MESSAGE, routeKey } from "./demo-guard.js";
+import { migrate } from "./db/migrate.js";
 import { createHandler } from "./handler.js";
 import { loadReplayFixtures } from "./replay-fixtures.js";
 import { createTestDb, type TestDb } from "./test-db.js";
@@ -188,6 +189,52 @@ describe("public demo guard", () => {
     expect((await post("10.0.0.2")).statusCode).toBe(404);
     clock.advance(60_001);
     expect((await post("10.0.0.1")).statusCode).toBe(404);
+    await app.close();
+  }, 15_000);
+
+  it("counts an IPv6 /64 as one client and an IPv4-mapped address as its IPv4 address", async () => {
+    const app = await demoApp();
+    const post = async (ip: string) =>
+      (
+        await app.inject({
+          method: "POST",
+          url: "/api/extract/stream",
+          remoteAddress: ip,
+          headers: json,
+          payload: JSON.stringify({ fixture: "nope" }),
+        })
+      ).statusCode;
+    const limit = DEMO_READ_ROUTES["POST /api/extract/stream"]?.limitPerMinute ?? 0;
+    for (let i = 1; i <= limit; i++) expect(await post(`2001:db8:1:2::${i}`)).toBe(404);
+    expect(await post("2001:0db8:1:2:ffff::1")).toBe(429);
+    expect(await post("2001:db8:1:3::1")).toBe(404);
+    for (let i = 0; i < limit; i++) expect(await post("::ffff:10.0.0.7")).toBe(404);
+    expect(await post("10.0.0.7")).toBe(429);
+    expect(await post("::ffff:10.0.0.8")).toBe(404);
+    await app.close();
+  }, 15_000);
+
+  it("lets a shared cache answer the public reads, and nothing else", async () => {
+    await migrate(db.pool);
+    const app = await demoApp();
+    for (const url of ["/api/sync?cursor=0", "/api/conflicts"]) {
+      const res = await app.inject({ url });
+      expect(res.statusCode).toBe(200);
+      expect(res.headers["cache-control"], url).toBe("public, max-age=0, s-maxage=60");
+    }
+    expect((await app.inject({ url: "/health" })).headers["cache-control"]).toBeUndefined();
+    const bad = await app.inject({ url: "/api/sync?cursor=x" });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.headers["cache-control"]).toBeUndefined();
+    await app.close();
+    const full = await buildApp({ env: env(), provider: replay() });
+    expect((await full.inject({ url: "/api/sync" })).headers["cache-control"]).toBeUndefined();
+    await full.close();
+  }, 15_000);
+
+  it("answers 400 to an unstorable work order id", async () => {
+    const app = await demoApp();
+    expect((await app.inject({ url: "/api/conflicts?workOrderId=%00" })).statusCode).toBe(400);
     await app.close();
   }, 15_000);
 

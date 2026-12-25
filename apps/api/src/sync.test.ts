@@ -82,6 +82,36 @@ describe("sync endpoints", () => {
     expect(await row("wo-idem")).toEqual(afterFirst);
   });
 
+  it("answers 400, not 500, to text and ids the database cannot store", async () => {
+    const at = (over: object) => ({
+      ...setMutation("u-1", "dev-a", NOW - 100, "title", "ok", "wo-text"),
+      ...over,
+    });
+    const hlc = { wall: NOW - 100, counter: 0, node: "__proto__" };
+    for (const bad of [
+      at({ value: "half \ud83d" }),
+      at({ value: "nul \0" }),
+      at({ workOrderId: "wo\0" }),
+      at({ mutationId: "\udc00" }),
+      at({ hlc }),
+      at({ field: "followUps", op: "upsertItem", itemId: "f", value: { id: "f", text: "\0" } }),
+    ]) {
+      const res = await push([bad]);
+      expect(res.statusCode, JSON.stringify(bad)).toBe(400);
+      expect(res.json().error.code).toBe("validation_error");
+    }
+    expect(await row("wo-text")).toBeUndefined();
+    expect((await push([at({ value: "whole \u{1f600}" })])).statusCode).toBe(200);
+  });
+
+  it("accepts a device id that is also an object property name", async () => {
+    const res = await push([
+      setMutation("n-1", "constructor", NOW - 100, "title", "Named", "wo-node"),
+    ]);
+    expect(res.statusCode).toBe(200);
+    expect(await row("wo-node")).toMatchObject({ title: "Named" });
+  });
+
   it("concurrent conflicting pushes wait on the row lock, equal the shared merge and log one conflict", async () => {
     const a = setMutation("c-a", "dev-a", NOW - 500, "notes", "from a", "wo-race");
     const b = setMutation("c-b", "dev-b", NOW - 400, "notes", "from b", "wo-race");

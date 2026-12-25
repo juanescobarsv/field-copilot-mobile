@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { createExtractionSession, type LlmProvider } from "@field/ai";
 import {
   finalTexts,
@@ -8,7 +9,7 @@ import {
   type ServerFrame,
   type TranscriptFixture,
 } from "@field/shared";
-import type { FastifyBaseLogger, FastifyInstance } from "fastify";
+import type { FastifyBaseLogger, FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { createBudget, guardProvider, type BudgetLimits } from "./budget.js";
 import { DEMO_REPLAY_MESSAGE } from "./demo-guard.js";
@@ -21,6 +22,7 @@ export type ExtractRoutesOptions = {
   provider: LlmProvider;
   limits: BudgetLimits;
   wsIdleMs: number;
+  wsAllowedOrigins: readonly string[];
   fixtures?: readonly TranscriptFixture[];
   publicDemo?: boolean;
 };
@@ -28,6 +30,31 @@ export type ExtractRoutesOptions = {
 export const MAX_STREAM_BODY_BYTES = 1024;
 
 const StreamBody = z.object({ fixture: z.string().min(1).max(64) });
+
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Browsers let any page open a WebSocket, so the server has to check where it comes from. Allowed:
+ * no Origin (not a browser), a page on this machine, a page on the same IP address as the API (a
+ * phone on the local network), and the listed origins. A matching host name is not enough, because
+ * a site can point its own name at a local address.
+ */
+export function isAllowedOrigin(
+  origin: string | undefined,
+  host: string | undefined,
+  allowed: readonly string[],
+): boolean {
+  if (origin === undefined || allowed.includes(origin)) return true;
+  if (!URL.canParse(origin)) return false;
+  const { hostname } = new URL(origin);
+  if (LOOPBACK.has(hostname)) return true;
+  const target = `http://${host}`;
+  return (
+    isIP(hostname.replace(/^\[|\]$/g, "")) !== 0 &&
+    URL.canParse(target) &&
+    new URL(target).hostname === hostname
+  );
+}
 
 export async function extractRoutes(app: FastifyInstance, opts: ExtractRoutesOptions) {
   const budget = createBudget(app.db, opts.clock, opts.limits);
@@ -54,7 +81,13 @@ export async function extractRoutes(app: FastifyInstance, opts: ExtractRoutesOpt
     });
   }
 
-  app.get("/ws/extract", { websocket: true }, (socket, req) => {
+  const checkOrigin = async (req: FastifyRequest) => {
+    if (!isAllowedOrigin(req.headers.origin, req.headers.host, opts.wsAllowedOrigins)) {
+      throw new AppError(403, "origin_not_allowed", "This origin may not open a session.");
+    }
+  };
+
+  app.get("/ws/extract", { websocket: true, onRequest: checkOrigin }, (socket, req) => {
     const session = openSession(req.log, (frame) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(frame));
     });

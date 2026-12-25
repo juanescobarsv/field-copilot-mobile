@@ -31,7 +31,12 @@ export interface SyncStore {
   setCursor(cursor: number): void;
   applyPulled(records: PulledRecord[]): void;
   addConflicts(conflicts: Conflict[], pushed: Mutation[]): void;
+  /** Takes an edit the server will never accept out of the outbox, and keeps a record of it. */
+  setAside(mutation: Mutation, reason: string): void;
 }
+
+/** The server refused the content of a request, so sending it again cannot work. */
+export class PushRejectedError extends Error {}
 
 export interface SyncTransport {
   push(mutations: Mutation[]): Promise<PushResponse>;
@@ -46,6 +51,7 @@ export type SyncTimers<H = unknown> = {
 export type SyncEvent =
   | { type: "offline" }
   | { type: "push"; sent: number; acked: number; conflicts: number }
+  | { type: "rejected"; workOrderId: string; field: string; error: string }
   | { type: "pull"; records: number; cursor: number }
   | { type: "retry"; attempt: number; delayMs: number; error: string }
   | { type: "idle" };
@@ -81,22 +87,43 @@ export function createSyncEngine({
   const emit = (e: SyncEvent) => onEvent?.(e);
   const online = () => netOnline && !manualOffline;
 
+  async function push(batch: Mutation[]): Promise<void> {
+    let res: PushResponse;
+    try {
+      res = PushResponse.parse(await transport.push(batch));
+    } catch (err) {
+      const [first] = batch;
+      if (!(err instanceof PushRejectedError) || !first) throw err;
+      if (batch.length === 1) {
+        store.setAside(first, err.message);
+        const { workOrderId, field } = first;
+        emit({ type: "rejected", workOrderId, field, error: err.message });
+        return;
+      }
+      // The server takes a batch whole or not at all: halve it until the refused edit is alone.
+      const middle = Math.ceil(batch.length / 2);
+      await push(batch.slice(0, middle));
+      await push(batch.slice(middle));
+      return;
+    }
+    const sent = new Set(batch.map((m) => m.mutationId));
+    const acked = res.acks.map((a) => a.mutationId).filter((id) => sent.has(id));
+    if (acked.length === 0) throw new Error("push acknowledged no mutations");
+    store.ack(acked);
+    store.addConflicts(res.conflicts, batch);
+    emit({
+      type: "push",
+      sent: batch.length,
+      acked: acked.length,
+      conflicts: res.conflicts.length,
+    });
+  }
+
   async function drain(): Promise<void> {
     for (;;) {
       const batch = store.readOutbox(BATCH_SIZE);
       if (batch.length === 0) return;
-      const res = PushResponse.parse(await transport.push(batch));
-      const sent = new Set(batch.map((m) => m.mutationId));
-      const acked = res.acks.map((a) => a.mutationId).filter((id) => sent.has(id));
-      if (acked.length === 0) throw new Error("push acknowledged no mutations");
-      store.ack(acked);
-      store.addConflicts(res.conflicts, batch);
-      emit({
-        type: "push",
-        sent: batch.length,
-        acked: acked.length,
-        conflicts: res.conflicts.length,
-      });
+      await push(batch);
     }
   }
 
@@ -193,8 +220,13 @@ export function createHttpTransport(
       const res = await fetchImpl(url, { ...init, signal: controller.signal });
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
-        const code = typeof body?.error === "string" ? ` ${body.error}` : "";
-        throw new Error(`sync request failed: ${res.status}${code}`);
+        const error = body?.error;
+        const code =
+          typeof error === "object" && error !== null && "code" in error ? error.code : error;
+        const message = `sync request failed: ${res.status}${typeof code === "string" ? ` ${code}` : ""}`;
+        // Only the API's own verdict on the content counts: a proxy can answer 400 for other reasons.
+        const refused = res.status === 413 || (res.status === 400 && code === "validation_error");
+        throw refused ? new PushRejectedError(message) : new Error(message);
       }
       return await res.json();
     } catch (err) {

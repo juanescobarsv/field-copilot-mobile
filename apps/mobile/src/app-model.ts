@@ -57,6 +57,8 @@ export type SyncLogEntry = { at: number; kind: SyncEvent["type"]; text: string }
 
 export type ViewState = {
   pending: Record<string, number>;
+  /** Work orders with an edit the server refused; it exists only on this device. */
+  setAside: string[];
   conflicts: ConflictEntry[];
   events: SyncLogEntry[];
   failures: number;
@@ -134,6 +136,8 @@ function describeEvent(e: SyncEvent): string {
       return "Offline: changes stay queued";
     case "push":
       return `Pushed ${e.sent}, acked ${e.acked}, conflicts ${e.conflicts}`;
+    case "rejected":
+      return `Server refused ${e.field} on ${e.workOrderId}, kept on this device only: ${e.error}`;
     case "pull":
       return `Pulled ${e.records} ${e.records === 1 ? "record" : "records"}, cursor ${e.cursor}`;
     case "retry":
@@ -152,6 +156,7 @@ export function matchesQuery(order: WorkOrder, query: string): boolean {
 export function pillFor(view: ViewState, orderId: string): { status: Status; label: string } {
   const pending = view.pending[orderId] ?? 0;
   if (pending > 0) return { status: "warning", label: `Pending ${pending}` };
+  if (view.setAside.includes(orderId)) return { status: "serious", label: "Not synced" };
   const lost = view.conflicts.some(
     (c) => c.workOrderId === orderId && !c.seen && c.loserNode === view.nodeId,
   );
@@ -178,10 +183,13 @@ export function createAppModel({ db, clock, newId, remotePush }: AppModelDeps): 
   const syncStore = createSqliteSyncStore(db, () => clock.now());
   let engine: SyncEngine | undefined;
 
-  const readView = (): Pick<ViewState, "pending" | "conflicts"> => {
+  const readView = (): Pick<ViewState, "pending" | "setAside" | "conflicts"> => {
     const pending: Record<string, number> = {};
     for (const m of readOutbox(db)) pending[m.workOrderId] = (pending[m.workOrderId] ?? 0) + 1;
-    return { pending, conflicts: readConflicts(db) };
+    const setAside = db
+      .all("SELECT DISTINCT work_order_id FROM set_aside")
+      .map((r) => (r as { work_order_id: string }).work_order_id);
+    return { pending, setAside, conflicts: readConflicts(db) };
   };
 
   const readQueue = (): QueuedCapture[] => {

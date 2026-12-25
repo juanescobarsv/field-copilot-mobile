@@ -1,6 +1,14 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { z } from "zod";
-import { HlcSchema, WorkOrder, tickHlc, type Clock, type Hlc, type Mutation } from "@field/shared";
+import {
+  HlcSchema,
+  WorkOrder,
+  tickHlc,
+  toStorableText,
+  type Clock,
+  type Hlc,
+  type Mutation,
+} from "@field/shared";
 import { migrate, readWorkOrders } from "../db/schema";
 import type { SqlDb } from "../db/sql-db";
 
@@ -48,7 +56,7 @@ export function createLocalStore({ db, clock, newId }: LocalStoreDeps): LocalSto
 
   function editField(workOrderId: string, field: EditableField, value: string): Mutation {
     if (!EDITABLE_FIELDS.includes(field)) throw new Error(`field not editable: ${field}`);
-    const checked = WorkOrder.shape[field].parse(value);
+    const checked = WorkOrder.shape[field].parse(toStorableText(value));
     const mutation = db.transaction((): Mutation => {
       if (db.all("SELECT 1 FROM work_orders WHERE id = ?", [workOrderId]).length !== 1) {
         throw new Error(`unknown work order: ${workOrderId}`);
@@ -71,6 +79,8 @@ export function createLocalStore({ db, clock, newId }: LocalStoreDeps): LocalSto
         m.mutationId,
         JSON.stringify(m),
       ]);
+      // A new value replaces an earlier one the server refused.
+      db.run("DELETE FROM set_aside WHERE work_order_id = ? AND field = ?", [workOrderId, field]);
       writeMeta(db, "hlc", JSON.stringify(hlc));
       return m;
     });
