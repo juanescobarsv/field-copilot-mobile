@@ -16,7 +16,7 @@ export async function waitForHydration(page: Page): Promise<void> {
   });
 }
 
-const BACKGROUND = { light: "rgb(251, 251, 252)", dark: "rgb(11, 11, 12)" } as const;
+export const BACKGROUND = { light: "rgb(251, 251, 252)", dark: "rgb(11, 11, 12)" } as const;
 
 export async function waitForTheme(page: Page, scheme: keyof typeof BACKGROUND): Promise<void> {
   await waitForHydration(page);
