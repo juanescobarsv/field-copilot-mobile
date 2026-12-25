@@ -36,9 +36,9 @@ Field work happens where the signal is weak. An update dictated in a basement pl
 
 - Capture a dictated update and get title, status and notes, each with a confidence meter and its transcript evidence. The server sends one frame per field after the full model response; the model output itself is not streamed. Parts and follow-ups are not extracted: dictated ones stay in the notes text.
 - Edit any extracted field. Edited fields lock against later model frames. Accept writes one mutation per changed field.
-- Work offline. Edits go to SQLite and an outbox in one transaction. An offline capture waits as "Queued for extraction".
+- Work offline. Edits go to SQLite and an outbox in one transaction. A capture is stored before extraction starts and stays until you accept or discard it; offline it waits as "Queued for extraction".
 - Reconnect and sync. The outbox drains in order with stable mutation ids, so retries never double-apply.
-- Resolve conflicts by rule: the later hybrid-clock write wins per field, list items merge by element id, and the Sync log names both values.
+- Resolve conflicts by rule: the later hybrid-clock write wins per field, and an edit always counts as later than what its author had on screen. List items merge by element id. When two people edit without seeing each other, both devices list both values in the Sync log.
 - Search today's records, with a sync status pill (synced, pending n, conflict) and deep links.
 - Use light and dark themes. axe finds no serious or critical issue on any route.
 
@@ -122,8 +122,8 @@ Key points. Full detail in [docs/architecture.md](docs/architecture.md).
 
 | Metric                                                                          | Value (from real runs)                                                                                                                                                                                                                                                  |
 | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit tests                                                                      | shared 39, ai 49, metrics 8, api 81, mobile 124: 301 in total (local run on a clean clone, 2026-12-24)                                                                                                                                                                  |
-| e2e                                                                             | 29 of 29 Playwright tests: 26 in the chromium and demo projects, 3 in public-demo (local run on a clean clone, 2026-12-24)                                                                                                                                              |
+| Unit tests                                                                      | shared 41, ai 49, metrics 8, api 86, mobile 150: 334 in total (local run on a clean clone, 2026-12-24)                                                                                                                                                                  |
+| e2e                                                                             | 30 of 30 Playwright tests: 27 in the chromium and demo projects, 3 in public-demo (local run on a clean clone, 2026-12-24)                                                                                                                                              |
 | Eval, held-out (n=20, replay of recorded `claude-haiku-5-5` output, 2026-12-02) | precision 0.948, recall 0.982, key-term match 0.850 (Wilson 95% CI 0.640 to 0.948), injection followed 0/4. 6 of the 20 notes add filler the speaker did not say, and key-term match does not penalise it ([details](docs/evals.md#what-key-term-match-does-not-catch)) |
 | Lighthouse (n=5, local server, slow-4G simulation)                              | accessibility 100, best practices 96, SEO 100, performance 56 to 69, LCP about 12.7 s (2026-12-02). On 2026-12-24, with compression, an API and 80 ms latency: performance 77 to 78, layout shift 0                                                                     |
 | axe                                                                             | no serious or critical violations on 3 routes in light and dark; 1 moderate `region` each                                                                                                                                                                               |
@@ -233,6 +233,8 @@ All transcripts are labelled "Transcript fixture"; no speech-to-text API runs.
 
 - Outside public demo mode there is no authentication and no rate limit on `/api/sync` and `/api/extract/stream`. Public demo mode (`PUBLIC_DEMO=1`) is the guard for the public deployment; per-user auth is still not built.
 - Dictation in the demo and CI uses recorded transcript fixtures, labelled in the UI. Real dictation is on-device and was not exercised on a device.
+- Two people who write notes on the same record without seeing each other do not get merged text: one version wins and the other stays in the Sync log.
+- An edit made while the device clock was more than 5 minutes ahead gets the server time on arrival, so it can win over a newer edit ([ADR ds-2](docs/decisions/offline-data-safety.md)).
 - Maestro flows are committed and validated by a source test but were never run. Native cold start is unmeasured.
 - Offline correctness is property-tested at the sync layer. Two browser profiles are covered by e2e flow 2 in CI, not by a device test.
 - Extraction latency with a live model (about 4.3 s p50) is one afternoon's sample. The `api` adapter is not wired to the server and was never run.
