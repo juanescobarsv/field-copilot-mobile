@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { fixedClock, type ServerFrame, type WorkOrder } from "@field/shared";
 import { AppContext } from "../src/app-context";
 import { createAppModel, type AppModel } from "../src/app-model";
-import { CaptureScreen, type CaptureDeps } from "../src/capture/CaptureScreen";
+import { CaptureScreen, RECORD_LIST_HEIGHT, type CaptureDeps } from "../src/capture/CaptureScreen";
 import { ConfidenceMeter } from "../src/components";
 import type { ExtractionConnection, ExtractionEvents } from "../src/extraction/connect";
 import { ThemeProvider, type ThemeStorage } from "../src/theme";
@@ -119,6 +119,27 @@ describe("CaptureScreen", () => {
 
   const emit = (frame: ServerFrame) => act(async () => events.onFrame(frame));
   const outbox = () => db.all("SELECT mutation FROM outbox") as { mutation: string }[];
+
+  it("holds the record list height while the first sync is pending", async () => {
+    db.run("DELETE FROM work_orders");
+    model.refresh();
+    expect(model.local.getState().orders).toHaveLength(0);
+    await show();
+    expect(screen.getByTestId("skeleton").parent).toHaveStyle({ height: RECORD_LIST_HEIGHT });
+    expect(screen.queryByText("No records yet")).toBeNull();
+    await act(async () => model.view.setState({ initialSync: "done" }));
+    expect(screen.getByText("No records yet")).toBeTruthy();
+    expect(screen.queryByTestId("skeleton")).toBeNull();
+  });
+
+  it("shows no loading rows while offline, because no sync is coming", async () => {
+    db.run("DELETE FROM work_orders");
+    model.refresh();
+    model.view.setState({ offline: true });
+    await show();
+    expect(screen.getByText("No records yet")).toBeTruthy();
+    expect(screen.queryByTestId("skeleton")).toBeNull();
+  });
 
   it("labels the source as a transcript fixture and fills fields with confidence and evidence", async () => {
     await show();

@@ -20,8 +20,10 @@ Single export each, so no spread (the output is deterministic for a given source
 
 | Export                             | JS files | Raw         | Gzip        | All exported files, raw |
 | ---------------------------------- | -------- | ----------- | ----------- | ----------------------- |
-| web (`expo export --platform web`) | 13       | 2,057,821 B | 501,532 B   | 6,523,898 B             |
-| `expo export --platform ios`       | 1        | 3,482,910 B | 1,484,887 B | 7,059,211 B             |
+| web (`expo export --platform web`) | 13       | 1,762,205 B | 461,047 B   | 6,228,282 B             |
+| `expo export --platform ios`       | 1        | 3,238,470 B | 1,412,459 B | 6,814,771 B             |
+
+The web figure was 501,532 B gzip earlier on 2026-12-24, before the zod language files were left out (`metro.config.js`).
 
 Limit: the web figure is the sum of all chunks, not the first-load set. Static assets (fonts, images) are in the last column only. The iOS bundle is what Metro emits, not an installed app size.
 
@@ -54,6 +56,21 @@ Lighthouse 13.6.0, headless Chrome for Testing 159 (Playwright build), `/` only,
 Reading: LCP is a text node on the capture screen that appears only after the SQLite wasm worker starts. The page transfers about 2.7 MB (entry JS 1.1 MB, common JS 0.6 MB, wasm 0.6 MB, three fonts 0.3 MB) before that. Under slow-4G simulation that dominates. FCP is bimodal (two runs at 6.3 s) and the cause is unresolved. The 5-run spread in score (13 points) exceeds any change a small edit would make, so treat the score as a range. Not measured: a real device, a deployed URL, and routes other than `/`. A first set of runs without COOP and COEP showed the app stuck on "SharedArrayBuffer is not defined"; those runs were discarded.
 
 The accessibility score went from 96 to 100 after the capture, records and sync log screens got a `main` landmark (Lighthouse `landmark-one-main`).
+
+### After the first-load fixes (2026-12-24)
+
+Lighthouse 13.9.1, `/` only, n=5 per build and form factor, old and new build alternating, on a busy laptop. Local server with Brotli, the `vercel.json` headers, a public-demo API with the 12 sample records, and 80 ms added to every response. These figures do not compare with the table above, which had no compression, no API and so no record list.
+
+| Measure (median, min to max)  | Mobile, before      | Mobile, after       | Desktop, before     | Desktop, after      |
+| ----------------------------- | ------------------- | ------------------- | ------------------- | ------------------- |
+| Performance score             | 59 (57 to 62)       | 77 (77 to 78)       | 91 (91 to 92)       | 96 in all 5         |
+| Cumulative Layout Shift       | 0.318 in all 5      | 0 in all 5          | 0.141 in all 5      | 0 in all 5          |
+| Largest Contentful Paint (ms) | 4833 (4801 to 4865) | 4835 (4661 to 4844) | 1269 (1267 to 1271) | 1345 (1341 to 1358) |
+| Total Blocking Time (ms)      | 283 (222 to 329)    | 276 (256 to 282)    | 6 (1 to 9)          | 4 (0 to 11)         |
+| First Contentful Paint (ms)   | 720 (697 to 2269)   | 701 (699 to 711)    | 666 (248 to 671)    | 247 (246 to 248)    |
+| Transfer                      | 896 KB              | 858 KB              | 896 KB              | 858 KB              |
+
+Reading: the gain is the layout shift. The first sync used to replace a two-line message with 12 rows. LCP and blocking time did not improve: the first real text still waits for the entry script and the SQLite wasm file (321 KB compressed). FCP is bimodal because Lighthouse counts scripts that finish before the first paint; without the added 80 ms the new build showed the slow value in 3 of 5 runs and the old build in none. Not measured: the deployed URL with this change.
 
 ## Native cold start
 

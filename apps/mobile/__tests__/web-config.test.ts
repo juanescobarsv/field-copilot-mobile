@@ -48,3 +48,26 @@ describe("vercel.json headers", () => {
     expect(headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
   });
 });
+
+describe("metro.config.js", () => {
+  interface Context {
+    originModulePath: string;
+    resolveRequest(context: Context, name: string, platform: string): unknown;
+  }
+  const { resolver } = jest.requireActual<{
+    resolver: { resolveRequest: Context["resolveRequest"] };
+  }>("../metro.config.js");
+  const resolve = (originModulePath: string, name: string) =>
+    resolver.resolveRequest({ originModulePath, resolveRequest: () => "default" }, name, "web");
+
+  it("leaves out the zod language index but keeps English", () => {
+    const zod = path.dirname(require.resolve("zod/package.json"));
+    const external = path.join(zod, "v4/classic/external.js");
+    const schemas = path.join(zod, "v4/classic/schemas.js");
+    expect(readFileSync(external, "utf8")).toContain('"../locales/index.js"');
+    expect(readFileSync(schemas, "utf8")).toContain('"../locales/en.js"');
+    expect(resolve(external, "../locales/index.js")).toEqual({ type: "empty" });
+    expect(resolve(schemas, "../locales/en.js")).toBe("default");
+    expect(resolve("/app/src/a.ts", "../locales/index.js")).toBe("default");
+  });
+});

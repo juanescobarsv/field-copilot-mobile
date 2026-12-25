@@ -5,6 +5,14 @@ const config = getDefaultConfig(__dirname);
 
 config.resolver.assetExts.push("wasm");
 
+// Zod re-exports every error language (277 KB of source). The app uses the English default, which zod
+// imports on its own, so the index of all languages is left out.
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  const fromZod = /[\\/]zod[\\/]v4[\\/]/.test(context.originModulePath);
+  if (fromZod && /^\.\.\/locales\/index\.c?js$/.test(moduleName)) return { type: "empty" };
+  return context.resolveRequest(context, moduleName, platform);
+};
+
 const apiPort = Number(process.env.API_PORT ?? 8787);
 
 // The web app calls its own origin, as on Vercel, so the dev server forwards API paths.
