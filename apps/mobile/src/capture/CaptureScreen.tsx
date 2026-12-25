@@ -9,6 +9,7 @@ import {
   Panel,
   Row,
   Screen,
+  Skeleton,
   StatusChoice,
   StatusPill,
   TextField,
@@ -41,6 +42,13 @@ const FIELD_LABELS: Record<FieldName, string> = {
   notes: "Notes",
 };
 
+/**
+ * The loading and loaded record lists share this height, so the first sync does not move the page.
+ * It ends in the middle of a row, which shows that the list scrolls.
+ */
+export const RECORD_LIST_HEIGHT = 292;
+const RECORD_SKELETON_ROWS = 7;
+
 export const QUEUED_LABEL = "Queued for extraction";
 
 function createQueuedSource(finals: string[]): TranscriptSource {
@@ -59,7 +67,7 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
   const { colors, name: themeName, setMode } = useTheme();
   const model = useApp();
   const orders = useOrders();
-  const { offline, queued } = useView();
+  const { offline, queued, initialSync } = useView();
   const extractionDeps = useMemo(() => ({ connect: deps.connect }), [deps.connect]);
   const { fields, status, transcript, done, error, start, stop, edit } =
     useExtraction(extractionDeps);
@@ -140,17 +148,23 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
       <ScrollView ref={scroll} contentContainerStyle={{ gap: 12 }}>
         <Panel title="Record to update">
           {target ? (
-            orders.map((o) => (
-              <Row
-                key={o.id}
-                label={o.title}
-                value={o.asset}
-                onPress={() => setTargetId(o.id)}
-                trailing={
-                  o.id === target.id ? <StatusPill status="good" label="Selected" /> : undefined
-                }
-              />
-            ))
+            <ScrollView nestedScrollEnabled style={{ maxHeight: RECORD_LIST_HEIGHT }}>
+              {orders.map((o) => (
+                <Row
+                  key={o.id}
+                  label={o.title}
+                  value={o.asset}
+                  onPress={() => setTargetId(o.id)}
+                  trailing={
+                    o.id === target.id ? <StatusPill status="good" label="Selected" /> : undefined
+                  }
+                />
+              ))}
+            </ScrollView>
+          ) : initialSync === "pending" && !offline ? (
+            <View style={{ height: RECORD_LIST_HEIGHT, overflow: "hidden" }}>
+              <Skeleton rows={RECORD_SKELETON_ROWS} />
+            </View>
           ) : (
             <EmptyState title="No records yet" body="Wait for the first sync, then capture." />
           )}

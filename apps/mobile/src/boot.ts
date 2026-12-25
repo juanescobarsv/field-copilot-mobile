@@ -23,9 +23,11 @@ export const apiEnv = (): ApiEnv => ({
 });
 
 export async function bootApp(): Promise<{ model: AppModel; stop(): void }> {
+  const baseUrl = resolveApiBase(apiEnv());
+  // Asked while the database opens, so the answer does not add a round trip to the start.
+  const health = fetchPublicDemo(baseUrl);
   const { openExpoDb } = await import("./db/expo-db");
   const db = await openExpoDb("field.db");
-  const baseUrl = resolveApiBase(apiEnv());
   const demo = {
     isDemo: () => model.view.getState().demo,
     enable: () => model.view.setState({ demo: true }),
@@ -37,7 +39,7 @@ export async function bootApp(): Promise<{ model: AppModel; stop(): void }> {
     newId,
     remotePush: (mutations) => transport.push(mutations),
   });
-  const publicDemo = await fetchPublicDemo(baseUrl);
+  const publicDemo = await health;
   if (publicDemo) demo.enable();
   if (publicDemo === null) {
     void fetchPublicDemo(baseUrl, fetch, HEALTH_RECHECK_TIMEOUT_MS).then((late) => {
