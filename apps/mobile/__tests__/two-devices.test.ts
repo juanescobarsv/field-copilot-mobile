@@ -91,6 +91,40 @@ describe("two devices and one server", () => {
     expect(server.order("wo-1").status).toBe("done");
   });
 
+  // The device may hold the last copy of an edit that the old database had accepted.
+  it.each([
+    ["the same seeds", () => [seed("wo-1"), seed("wo-2"), seed("wo-3")]],
+    ["no records", () => []],
+  ])(
+    "keeps accepted edits when the server database is replaced by one with %s",
+    async (_, rows) => {
+      const before = device("a");
+      await before.sync();
+      before.model.editField("wo-1", "notes", "Seal is cracked");
+      before.model.editField("wo-3", "notes", "Checked twice");
+      await before.sync();
+      for (let i = 0; i < 130; i++) before.model.editField("wo-2", "asset", `Boiler ${i}`);
+      await before.sync();
+      expect(before.model.syncStore.getCursor()).toBeGreaterThan(130);
+      expect(readOutbox(before.db)).toEqual([]);
+
+      server = createSyncServer(serverClock, rows());
+      const after = device("a-again", 0, "a.db");
+      await after.sync();
+      after.model.editField("wo-3", "status", "done");
+      await after.sync();
+      await after.sync();
+      expect(server.order("wo-3").status).toBe("done");
+      expect(after.order("wo-1")).toMatchObject({ title: "Pump", notes: "Seal is cracked" });
+      expect(after.order("wo-2").asset).toBe("Boiler 129");
+      expect(after.order("wo-3")).toMatchObject({
+        title: "Pump",
+        notes: "Checked twice",
+        status: "done",
+      });
+    },
+  );
+
   it("re-reads the records once after an upgrade, so older remote edits count as seen", async () => {
     const a = device("a", 3 * MINUTE);
     const old = device("b");

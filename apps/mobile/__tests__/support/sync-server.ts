@@ -11,6 +11,22 @@ import {
   type WorkOrder,
 } from "@field/shared";
 
+const blank = (id: string, now: number): WorkOrder => ({
+  id,
+  title: "",
+  status: "open",
+  site: "",
+  asset: "",
+  notes: "",
+  transcript: "",
+  partsUsed: [],
+  followUps: [],
+  sample: false,
+  seq: 0,
+  createdAt: now,
+  updatedAt: now,
+});
+
 const MAX_SKEW = 5 * 60_000;
 
 /**
@@ -37,11 +53,15 @@ export function createSyncServer(clock: Clock, seeds: WorkOrder[]) {
     const acks = mutations.map((m) => {
       if (applied.has(m.mutationId)) return { mutationId: m.mutationId, status: "duplicate" };
       applied.add(m.mutationId);
-      const row = state.get(m.workOrderId)!;
+      // Like the real handler: an edit of an unknown record creates an empty one.
+      const row = state.get(m.workOrderId) ?? {
+        order: blank(m.workOrderId, clock.now()),
+        regs: {},
+      };
       const registers = seedRegisters(row.order, row.regs);
       const { record, conflict } = applyMutation({ id: m.workOrderId, registers }, m);
       if (conflict && conflict.loserNode !== "seed") conflicts.push(conflict);
-      const order = materialize(seedOf.get(m.workOrderId)!, record);
+      const order = materialize(seedOf.get(m.workOrderId) ?? row.order, record);
       state.set(m.workOrderId, { order: { ...order, seq: ++seq }, regs: record.registers });
       return { mutationId: m.mutationId, status: "applied" };
     });

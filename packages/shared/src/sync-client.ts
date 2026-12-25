@@ -150,12 +150,6 @@ export function createSyncEngine({
       store.applyPulled(res.records);
       if (res.conflicts?.length) store.addConflicts(res.conflicts, []);
       emit({ type: "pull", records: res.records.length, cursor: res.cursor });
-      if (res.head !== undefined && res.head < cursor) {
-        // Another database, whose sequence started over: nothing here is known, so read it all.
-        cursor = 0;
-        store.setCursor(cursor);
-        continue;
-      }
       if (res.cursor <= cursor) return;
       cursor = res.cursor;
       store.setCursor(cursor);
