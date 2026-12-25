@@ -1,6 +1,6 @@
 # Metrics
 
-Date of all runs: 2026-12-02 (UTC). Machine: Apple M4 Pro, 12 cores, darwin 27.2.0, node v22.23.4, chromium 159.0.8154.6. Everything ran on this one laptop with other processes active, against a local Postgres 18 container (port 5543). Reproduce with `pnpm --filter @field/metrics latency --provider <replay|claude-cli>` and `pnpm --filter @field/metrics app`, both with `DATABASE_URL` set to a migrated database.
+Date of all runs: 2026-12-02 (UTC), except bundle size, re-measured 2026-12-24. Machine: Apple M4 Pro, 12 cores, darwin 27.2.0, node v22.23.4, chromium 159.0.8154.6. Everything ran on this one laptop with other processes active, against a local Postgres 18 container (port 5543). Reproduce with `pnpm --filter @field/metrics latency --provider <replay|claude-cli>` and `pnpm --filter @field/metrics app`, both with `DATABASE_URL` set to a migrated database.
 
 ## Extraction latency (end frame sent to done frame received)
 
@@ -20,8 +20,8 @@ Single export each, so no spread (the output is deterministic for a given source
 
 | Export                             | JS files | Raw         | Gzip        | All exported files, raw |
 | ---------------------------------- | -------- | ----------- | ----------- | ----------------------- |
-| web (`expo export --platform web`) | 13       | 2,026,649 B | 492,543 B   | 6,422,314 B             |
-| `expo export --platform ios`       | 1        | 3,424,529 B | 1,457,852 B | 6,957,359 B             |
+| web (`expo export --platform web`) | 13       | 2,057,821 B | 501,532 B   | 6,523,898 B             |
+| `expo export --platform ios`       | 1        | 3,482,910 B | 1,484,887 B | 7,059,211 B             |
 
 Limit: the web figure is the sum of all chunks, not the first-load set. Static assets (fonts, images) are in the last column only. The iOS bundle is what Metro emits, not an installed app size.
 
