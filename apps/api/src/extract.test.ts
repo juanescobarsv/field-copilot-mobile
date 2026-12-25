@@ -98,19 +98,35 @@ describe("extraction streaming routes (real Postgres, real sockets)", () => {
     return { app, port };
   }
 
-  function wsSession(port: number, sendFrames: object[], gapMs = 0): Promise<ServerFrame[]> {
+  /**
+   * Finals that wait behind a running extraction are merged into one provider call. A test that
+   * needs one call per final sets `lockstep`: the next frame goes out only after the previous final
+   * was answered. Each final must then change exactly one field.
+   */
+  function wsSession(
+    port: number,
+    sendFrames: { type: string; text?: string }[],
+    { lockstep = false } = {},
+  ): Promise<ServerFrame[]> {
     return new Promise((resolve, reject) => {
       const frames: ServerFrame[] = [];
-      const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/extract`);
-      ws.onopen = () => {
-        sendFrames.forEach((f, i) => setTimeout(() => ws.send(JSON.stringify(f)), i * gapMs));
+      const queue = [...sendFrames];
+      const sendNext = () => {
+        for (let f = queue.shift(); f; f = queue.shift()) {
+          ws.send(JSON.stringify(f));
+          if (lockstep && f.type === "final") return;
+        }
       };
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/extract`);
+      ws.onopen = sendNext;
       ws.onmessage = (ev) => {
         const frame = ServerFrame.parse(JSON.parse(String(ev.data)));
         frames.push(frame);
         if (frame.type === "done" || frame.type === "error") {
           ws.close();
           resolve(frames);
+        } else if (lockstep) {
+          sendNext();
         }
       };
       ws.onerror = () => reject(new Error("ws error"));
@@ -143,7 +159,7 @@ describe("extraction streaming routes (real Postgres, real sockets)", () => {
       const a = await start(createFakeProvider(script()));
       const b = await start(createFakeProvider(script()));
       try {
-        const wsFrames = await wsSession(a.port, fixtureFrames, 80);
+        const wsFrames = await wsSession(a.port, fixtureFrames, { lockstep: true });
         const httpFrames = await ndjson(b.port);
         const firstField = wsFrames.findIndex((f) => f.type === "field");
         const doneAt = wsFrames.findIndex((f) => f.type === "done");
@@ -294,8 +310,13 @@ describe("extraction streaming routes (real Postgres, real sockets)", () => {
           type: "final",
           text: `Replace the filter on pump ${i}.`,
         }));
-        const frames = await wsSession(port, [{ type: "start" }, ...segs], 80);
+        const frames = await wsSession(port, [{ type: "start" }, ...segs, { type: "end" }], {
+          lockstep: true,
+        });
         expect(frames.at(-1)).toMatchObject({ type: "error", code: "budget_exhausted" });
+        expect(frames.filter((f) => f.type === "field")).toHaveLength(
+          MAX_LIVE_CALLS_PER_CONNECTION,
+        );
         const { rows } = await db.pool.query<{ calls: number }>(
           "SELECT sum(calls)::int AS calls FROM daily_budget",
         );
