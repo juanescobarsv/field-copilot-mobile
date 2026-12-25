@@ -29,6 +29,8 @@ Task ADRs use ids `<task>-<n>` (for example `T05-1`) in `docs/decisions/<task>.m
 - Decision: the extraction runner speaks one frame schema over two transports: `ws` (local, native, CI e2e) and `POST /api/extract/stream` with NDJSON (deployed demo, fixture-driven).
 - Why: Vercel functions cannot hold WebSockets, and third-party realtime hosting is ruled out by PRIVACY. The UI labels which transport is active.
 
+Updated 2026-12-24: every web build uses NDJSON, so CI e2e does too. The `ws` transport is for the native app and is covered by API tests.
+
 ## P-6 expo-sqlite on web with COOP and COEP headers
 
 - Decision: use expo-sqlite (wasm) on web as well as native. The static server and `vercel.json` send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`.
@@ -54,6 +56,8 @@ Task ADRs use ids `<task>-<n>` (for example `T05-1`) in `docs/decisions/<task>.m
 - Decision: no login. Deployment Protection is the access control, and all data is synthetic. A per-install node id identifies a device for HLC ties only, never a user.
 - Rejected: adding auth, which the PRD does not ask for and which would add a flow to every e2e test.
 
+Superseded 2026-12-24 in part: the demo is public, so access control is public demo mode, read-only and replay-only ([ADR](public-demo.md)). There is still no login.
+
 ## P-11 Sync triggers: reconnect, foreground, after edit
 
 - Decision: the outbox drains on reconnect, on app foreground (AppState) and after each edit, with capped exponential backoff.
@@ -63,3 +67,5 @@ Task ADRs use ids `<task>-<n>` (for example `T05-1`) in `docs/decisions/<task>.m
 
 - Decision: an offline capture stores its transcript as a normal synced field and shows "Queued for extraction". On reconnect it is extracted and opened for review. Extracted fields apply only after the user accepts them.
 - Why: extraction needs the server, and the user must review a filled form before it becomes a record.
+
+Updated 2026-12-24: the queued transcript stays on the device. It becomes a synced field when the user accepts the capture ([ds-3, ds-5](offline-data-safety.md)).

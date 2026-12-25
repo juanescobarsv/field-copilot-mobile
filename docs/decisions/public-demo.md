@@ -21,6 +21,8 @@ Rejected alternatives:
 - Postgres counter table for rate limits: the demo role is read-only, so it cannot write a counter. The limiter is in memory per instance (approximate on serverless); `docs/publish-demo.md` adds a Vercel firewall rule as the shared backstop.
 - Connection `options=-c default_transaction_read_only` startup parameter: Neon's pooler rejects startup options. The pool instead runs `SET default_transaction_read_only = on` on connect; the authoritative control is a SELECT-only database role (`docs/publish-demo.md`).
 
-Consequences: `buildApp({publicDemo:true})` throws unless the provider is `replay`; `createHandler` and `server.ts` force `replay` when `PUBLIC_DEMO=1` whatever `AI_PROVIDER` says, and the Vercel start guard requires `PUBLIC_DEMO=1` (since 2026-12-24; `DEMO_MODE=true` alone used to pass). ``trustProxy` is on only when running on Vercel (`createHandler`), which overwrites `X-Forwarded-For`; `server.ts` keys on the socket address.
+Consequences: `buildApp({publicDemo:true})` throws unless the provider is `replay`; `createHandler` and `server.ts` force `replay` when `PUBLIC_DEMO=1` whatever `AI_PROVIDER` says, and the Vercel start guard requires `PUBLIC_DEMO=1` (since 2026-12-24; `DEMO_MODE=true` alone used to pass). `trustProxy` is on only when running on Vercel (`createHandler`), which overwrites `X-Forwarded-For`; `server.ts` keys on the socket address.
 
 Deployment Protection: CLAUDE.md says it stays ON. This repo changes no Vercel setting; turning protection off is the owner's own decision, to be made together with updating that rule.
+
+Updated 2026-12-24: the owner turned protection off and the demo is public. CLAUDE.md now requires the deployment to stay read-only instead.
