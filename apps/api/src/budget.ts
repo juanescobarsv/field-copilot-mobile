@@ -24,13 +24,14 @@ const limitEnv = z.object({
   usd: z.coerce.number().min(0),
 });
 
+/** Per bucket and UTC day. DAILY_BUDGET_USD sets every bucket; DAILY_USD_<BUCKET> overrides one. */
 export function parseBudgetLimits(env: Record<string, string | undefined>): BudgetLimits {
   const out = {} as BudgetLimits;
   for (const bucket of BUDGET_BUCKETS) {
     const key = bucket.toUpperCase();
     const parsed = limitEnv.parse({
       calls: env[`DAILY_CALLS_${key}`] ?? 200,
-      usd: env[`DAILY_USD_${key}`] ?? 2,
+      usd: env[`DAILY_USD_${key}`] ?? env.DAILY_BUDGET_USD ?? 2,
     });
     out[bucket] = { calls: parsed.calls, micros: Math.round(parsed.usd * MICROS_PER_USD) };
   }

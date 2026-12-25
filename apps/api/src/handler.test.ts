@@ -43,13 +43,13 @@ describe("PUBLIC_DEMO env", () => {
 describe("Vercel guard", () => {
   const base = { DATABASE_URL: "postgres://127.0.0.1:1/none", LOG_LEVEL: "silent" };
 
-  it("refuses to start on Vercel unless DEMO_MODE is true", () => {
-    expect(() => createHandler({ ...base, VERCEL: "1" })).toThrow(/DEMO_MODE/);
-    expect(() => createHandler({ ...base, VERCEL: "1", DEMO_MODE: "false" })).toThrow(/DEMO_MODE/);
+  it("refuses to start on Vercel unless PUBLIC_DEMO is 1, whatever DEMO_MODE says", () => {
+    for (const extra of [{}, { DEMO_MODE: "true" }, { DEMO_MODE: "true", PUBLIC_DEMO: "0" }]) {
+      expect(() => createHandler({ ...base, VERCEL: "1", ...extra })).toThrow(/PUBLIC_DEMO=1/);
+    }
   });
 
-  it("starts on Vercel with DEMO_MODE true and off Vercel without it", () => {
-    expect(() => createHandler({ ...base, VERCEL: "1", DEMO_MODE: "true" })).not.toThrow();
+  it("starts off Vercel without either variable", () => {
     expect(() => createHandler(base)).not.toThrow();
   });
 });

@@ -195,23 +195,23 @@ CI runs these setup steps on a fresh checkout with `scripts/quickstart-smoke.sh`
 - Every route not on a small read allowlist returns 403 `{"error":"demo_read_only"}`. That includes `POST /api/sync` and the `/ws/extract` WebSocket.
 - `POST /api/extract/stream` replays the recorded extraction for the two bundled sample transcripts. An unknown input gets a message that the demo replays recorded examples. No LLM, Anthropic, `claude-cli`, GitHub or other external call is made.
 - The web client shows the banner "Public demo: read-only, recorded data" and never pushes edits. Edits stay on the device.
-- Request bodies are capped, each IP is rate limited per route (in memory, per instance), and errors expose no stack traces or connection details.
+- Request bodies are capped, each client (an IPv4 address or an IPv6 /64) is rate limited per route (in memory, per instance), and errors expose no stack traces or connection details.
 - The database role for the demo should be SELECT-only. Owner steps: [docs/publish-demo.md](docs/publish-demo.md). Design and the list of mutating entry points: [ADR](docs/decisions/public-demo.md).
 
 ## Web demo deployment
 
-The web export is static; one Node function (`api/index.mjs`) wraps the Fastify HTTP routes. The web build always uses the `http-ndjson` transport, and `DEMO_MODE=true` forces the replay provider, so no model key or live call is involved.
+The web export is static; one Node function (`api/index.mjs`) wraps the Fastify HTTP routes. The web build always uses the `http-ndjson` transport, and `PUBLIC_DEMO=1` forces the replay provider, so no model key or live call is involved.
 
 1. Create a Neon database and set its connection string (with `sslmode=require`) as `DATABASE_URL` in Vercel.
 2. Run `DATABASE_URL=<neon url> pnpm --filter @field/api db:migrate && pnpm --filter @field/api db:seed` once. Both are idempotent.
-3. Set `DEMO_MODE=true` and `AI_PROVIDER=replay` in Vercel, then deploy.
-4. The deployment is public (Deployment Protection off) and runs with `PUBLIC_DEMO=1`. Check `/health` (`db:"ok"`) and that a POST to `/api/sync` returns 403 `demo_read_only`.
+3. Set `PUBLIC_DEMO=1` and `AI_PROVIDER=replay` in Vercel, for every environment that should run the API, then deploy.
+4. The deployment is public (Deployment Protection off). Check `/health` (`db:"ok"`) and that a POST to `/api/sync` returns 403 `demo_read_only`.
 
 Screenshots of the deployed capture and records screens (light and dark) are in `docs/screenshots`. Smoke tests hit the public URL directly.
 
 ### Security note
 
-Outside public demo mode, `/api/sync` and `/api/extract/stream` have no authentication and no rate limit. The public demo is protected by Public demo mode (`PUBLIC_DEMO=1`): read-only, replay-only, rate limited per IP. The deployed function refuses to start on Vercel unless `DEMO_MODE=true`, and the budget guard (`DAILY_BUDGET_USD`) caps live-provider spend for local runs. For a public deployment use [Public demo mode](#public-demo-mode); the full app still has no auth. The web build sends `X-Content-Type-Options: nosniff` and `frame-ancestors 'none'`.
+Outside public demo mode, `/api/sync` and `/api/extract/stream` have no authentication and no rate limit. The public demo is protected by Public demo mode (`PUBLIC_DEMO=1`): read-only, replay-only, rate limited per IP. The deployed function refuses to start on Vercel unless `PUBLIC_DEMO=1`. For local runs the budget guard (`DAILY_BUDGET_USD`, per bucket and day) caps live-provider spend, the API and the database listen on loopback only (`API_HOST` changes the API), and `/ws/extract` accepts browser pages from local origins only. For a public deployment use [Public demo mode](#public-demo-mode); the full app still has no auth. The web build sends `X-Content-Type-Options: nosniff` and `frame-ancestors 'none'`.
 
 Not run on a native simulator. Maestro flows are in `apps/mobile/maestro` and documented in [docs/testing-mobile.md](docs/testing-mobile.md). There is no single `pnpm demo` command.
 

@@ -34,7 +34,7 @@ Run migrations and seed once with the owner connection string, not the demo role
 DATABASE_URL=<owner url> pnpm --filter @field/api db:migrate && DATABASE_URL=<owner url> pnpm --filter @field/api db:seed
 ```
 
-Then set these for Production:
+Then set these for Production (without `PUBLIC_DEMO=1` the function refuses to start, so a preview needs its own):
 
 ```bash
 vercel env add PUBLIC_DEMO production        # value: 1

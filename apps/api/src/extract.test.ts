@@ -1,3 +1,4 @@
+import http from "node:http";
 import { Writable } from "node:stream";
 import type { LlmProvider } from "@field/ai";
 import { createFakeProvider } from "@field/ai/testing";
@@ -155,6 +156,56 @@ describe("extraction streaming routes (real Postgres, real sockets)", () => {
       } finally {
         await a.app.close();
         await b.app.close();
+      }
+    },
+    T,
+  );
+
+  it(
+    "ws: refuses a page from another site before any provider call, and serves local origins",
+    async () => {
+      const live: LlmProvider = { ...createFakeProvider(script()), name: "api" };
+      const { app, port } = await start(live);
+      const status = (headers: Record<string, string>) =>
+        new Promise<number | undefined>((resolve, reject) => {
+          const req = http.get({
+            host: "127.0.0.1",
+            port,
+            path: "/ws/extract",
+            headers: {
+              connection: "Upgrade",
+              upgrade: "websocket",
+              "sec-websocket-version": "13",
+              "sec-websocket-key": Buffer.alloc(16).toString("base64"),
+              ...headers,
+            },
+          });
+          req.on("response", (res) => {
+            res.resume();
+            resolve(res.statusCode);
+          });
+          req.on("upgrade", (res, socket) => {
+            socket.destroy();
+            resolve(res.statusCode);
+          });
+          req.on("error", reject);
+        });
+      try {
+        expect(await status({ origin: "https://other.example" })).toBe(403);
+        expect(await status({ origin: "null" })).toBe(403);
+        // A name that resolves here is not proof of a local page.
+        expect(await status({ origin: "http://a.example:81", host: "a.example:81" })).toBe(403);
+        expect(await status({})).toBe(101);
+        expect(await status({ origin: "http://localhost:8081" })).toBe(101);
+        expect(await status({ origin: `http://127.0.0.1:${port}` })).toBe(101);
+        expect(await status({ origin: "http://10.0.0.5:8081", host: `10.0.0.5:${port}` })).toBe(
+          101,
+        );
+        expect(await status({ origin: "http://10.0.0.6:8081", host: `10.0.0.5:${port}` })).toBe(
+          403,
+        );
+      } finally {
+        await app.close();
       }
     },
     T,

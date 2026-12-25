@@ -14,6 +14,16 @@ export function createSqliteSyncStore(db: SqlDb, nowMs: () => number): SyncStore
         for (const id of ids) db.run("DELETE FROM outbox WHERE mutation_id = ?", [id]);
       });
     },
+    setAside(m, reason) {
+      db.transaction(() => {
+        db.run(
+          `INSERT OR REPLACE INTO set_aside (mutation_id, work_order_id, field, mutation, reason, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [m.mutationId, m.workOrderId, m.field, JSON.stringify(m), reason, nowMs()],
+        );
+        db.run("DELETE FROM outbox WHERE mutation_id = ?", [m.mutationId]);
+      });
+    },
     getCursor() {
       const row = db.all("SELECT value FROM meta WHERE key = 'sync_cursor'")[0];
       return row === undefined ? 0 : Number(CursorRow.parse(row).value);

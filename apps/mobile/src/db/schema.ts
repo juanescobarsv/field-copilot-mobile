@@ -23,6 +23,14 @@ CREATE TABLE IF NOT EXISTS outbox (
   mutation_id TEXT NOT NULL UNIQUE,
   mutation TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS set_aside (
+  mutation_id TEXT PRIMARY KEY NOT NULL,
+  work_order_id TEXT NOT NULL,
+  field TEXT NOT NULL,
+  mutation TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS conflict_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   work_order_id TEXT NOT NULL,

@@ -26,6 +26,7 @@ export type AppOptions = {
   transcriptFixtures?: readonly TranscriptFixture[];
   publicDemo?: boolean;
   trustProxy?: boolean;
+  wsAllowedOrigins?: readonly string[];
 };
 
 export async function buildApp({
@@ -38,6 +39,7 @@ export async function buildApp({
   transcriptFixtures,
   publicDemo = false,
   trustProxy = false,
+  wsAllowedOrigins = [],
 }: AppOptions) {
   if (publicDemo && provider.name !== "replay") {
     throw new Error("Public demo mode serves recorded replay data only.");
@@ -85,6 +87,7 @@ export async function buildApp({
     provider,
     limits,
     wsIdleMs,
+    wsAllowedOrigins,
     publicDemo,
     ...(transcriptFixtures ? { fixtures: transcriptFixtures } : {}),
   });

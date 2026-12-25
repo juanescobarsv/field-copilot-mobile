@@ -9,6 +9,7 @@ import {
   type SyncTransport,
   type WorkOrder,
 } from "@field/shared";
+import { createAppModel, pillFor } from "../src/app-model";
 import { readOutbox, readWorkOrders } from "../src/db/schema";
 import { createLocalStore } from "../src/store/local-store";
 import { createSqliteSyncStore } from "../src/sync/sqlite-sync-store";
@@ -140,5 +141,48 @@ describe("sqlite sync store and triggers", () => {
     expect(readOutbox(db).map((m) => m.mutationId)).toEqual([second.mutationId, third.mutationId]);
     store.ack([second.mutationId, third.mutationId]);
     expect(readOutbox(db)).toEqual([]);
+  });
+
+  it("sets a refused edit aside until the same field is edited again", () => {
+    const clock = fixedClock(START);
+    let n = 0;
+    const model = createAppModel({ db, clock, newId: () => `id-${++n}` });
+    model.syncStore.applyPulled([{ workOrder: seeded, registers: {} }]);
+    model.refresh();
+    const refused = model.editField("wo-1", "title", "Refused");
+    model.editField("wo-1", "notes", "Fine");
+    model.syncStore.setAside(refused, "400 validation_error");
+    model.onSyncEvent({
+      type: "rejected",
+      workOrderId: "wo-1",
+      field: "title",
+      error: "400 validation_error",
+    });
+    expect(readOutbox(db).map((m) => "value" in m && m.value)).toEqual(["Fine"]);
+    expect(db.all("SELECT reason FROM set_aside")).toEqual([{ reason: "400 validation_error" }]);
+    model.syncStore.ack(readOutbox(db).map((m) => m.mutationId));
+    model.refresh();
+    expect(pillFor(model.view.getState(), "wo-1")).toEqual({
+      status: "serious",
+      label: "Not synced",
+    });
+    expect(model.view.getState().events[0]?.text).toContain("title");
+
+    const again = model.editField("wo-1", "title", "Accepted");
+    model.syncStore.ack([again.mutationId]);
+    model.refresh();
+    expect(pillFor(model.view.getState(), "wo-1").label).toBe("Synced");
+  });
+
+  it("replaces characters the server cannot store when an edit is saved", () => {
+    const clock = fixedClock(START);
+    let n = 0;
+    const local = createLocalStore({ db, clock, newId: () => `id-${++n}` });
+    createSqliteSyncStore(db, () => clock.now()).applyPulled([
+      { workOrder: seeded, registers: {} },
+    ]);
+    local.editField("wo-1", "title", "Fan \ud83d");
+    expect(readWorkOrders(db)[0]?.title).toBe("Fan \ufffd");
+    expect(readOutbox(db)[0]).toMatchObject({ value: "Fan \ufffd" });
   });
 });

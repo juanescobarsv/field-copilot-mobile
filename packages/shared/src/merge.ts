@@ -16,6 +16,11 @@ function beats(a: Entry, b: Entry): boolean {
   return c !== 0 ? c > 0 : a.mutationId > b.mutationId;
 }
 
+/** Keys come from devices, so a name like "constructor" must not find an inherited property. */
+function own<T>(map: Record<string, T>, key: string): T | undefined {
+  return Object.hasOwn(map, key) ? map[key] : undefined;
+}
+
 function registerKey(m: Mutation): string {
   return "itemId" in m ? `${m.field}/${m.itemId}` : m.field;
 }
@@ -54,13 +59,13 @@ export function applyMutation(
   mutation: Mutation,
 ): { record: MergeRecord; conflict?: Conflict } {
   const key = registerKey(mutation);
-  const prev = record.registers[key];
+  const prev = own(record.registers, key);
   const entry: Entry = {
     hlc: mutation.hlc,
     mutationId: mutation.mutationId,
     value: mutation.op === "removeItem" ? null : mutation.value,
   };
-  const current = prev?.byNode[mutation.hlc.node];
+  const current = prev && own(prev.byNode, mutation.hlc.node);
   if (current && !beats(entry, current)) return { record };
 
   const register: Register = {

@@ -210,6 +210,7 @@ class Device {
         for (const r of records) this.base.set(r.workOrder.id, r);
       },
       addConflicts: () => {},
+      setAside: () => {},
     };
   }
 

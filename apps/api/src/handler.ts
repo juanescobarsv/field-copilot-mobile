@@ -9,8 +9,9 @@ export type NodeHandler = (req: IncomingMessage, res: ServerResponse) => Promise
 
 export function createHandler(source: Record<string, string | undefined>): NodeHandler {
   const env = parseEnv(source);
-  if (source.VERCEL && !env.DEMO_MODE && !env.PUBLIC_DEMO) {
-    throw new Error("Refusing to start on Vercel: set DEMO_MODE=true (replay provider only).");
+  // DEMO_MODE only picks the replay provider. PUBLIC_DEMO is what makes the API read-only.
+  if (source.VERCEL && !env.PUBLIC_DEMO) {
+    throw new Error("Refusing to start on Vercel: set PUBLIC_DEMO=1 (read-only, replay only).");
   }
   const providerName = env.DEMO_MODE || env.PUBLIC_DEMO ? "replay" : parseAiEnv(source);
   const ready = buildApp({

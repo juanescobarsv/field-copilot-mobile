@@ -34,6 +34,19 @@ async function countRows(db: TestDb): Promise<number> {
   return rows[0]?.n ?? -1;
 }
 
+describe("parseBudgetLimits", () => {
+  const usd = (env: Record<string, string>) => {
+    const { extract, judge } = parseBudgetLimits(env);
+    return [extract.micros / 1_000_000, judge.micros / 1_000_000];
+  };
+  it("uses DAILY_BUDGET_USD for every bucket, below the per-bucket names", () => {
+    expect(usd({})).toEqual([2, 2]);
+    expect(usd({ DAILY_BUDGET_USD: "0" })).toEqual([0, 0]);
+    expect(usd({ DAILY_BUDGET_USD: "1", DAILY_USD_JUDGE: "0.5" })).toEqual([1, 0.5]);
+    expect(() => usd({ DAILY_BUDGET_USD: "one" })).toThrow();
+  });
+});
+
 describe("budget guard (real Postgres, owner role)", () => {
   let db: TestDb;
   const clock = fixedClock(START);
