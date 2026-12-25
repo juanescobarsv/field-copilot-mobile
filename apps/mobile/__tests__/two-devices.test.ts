@@ -150,6 +150,21 @@ describe("two devices and one server", () => {
       }
     });
 
+    it("keeps a corrected edit above one the server accepted from a fast clock", async () => {
+      const a = device("a", 4 * MINUTE);
+      await a.sync();
+      a.model.editField("wo-1", "notes", "accepted");
+      await a.sync();
+      expect(readOutbox(a.db)).toEqual([]);
+      expect(server.order("wo-1").notes).toBe("accepted");
+      a.clock.advance(DAY);
+      a.model.editField("wo-1", "notes", "a day ahead");
+      await a.sync();
+      expect(readOutbox(a.db)).toEqual([]);
+      expect(server.order("wo-1").notes).toBe("a day ahead");
+      expect(a.order("wo-1").notes).toBe("a day ahead");
+    });
+
     it("does not order a corrected edit below its own accepted one", async () => {
       const a = device("a", 4 * MINUTE);
       await a.sync();
