@@ -27,7 +27,7 @@ All figures are from [docs/evals.md](evals.md) and [docs/metrics.md](metrics.md)
 - Convergence: fast-check runs of the merge under permuted and duplicated mutation sets. Planted bugs (last-arrival-wins, delivery counting, incremental conflict log, a clock that follows `nowMs`) each failed a property.
 - Exactly-once under a simulated network: CI prints `seed=... edits=756 exactly_once=756 conflicts=71` for one seed; three local seeds gave edits 832, 802, 875 with `exactly_once` equal to `edits` each time (reviewer run, PR 13).
 - Eval, held-out split (n=20, replay of recorded `claude-haiku-5-5` output): precision 0.948, recall 0.982, key-term match 0.850 (Wilson 95% CI 0.640 to 0.948), injection followed 0 of 4. Dev split key-term match went from 30/40 (prompt v1) to 36/40 (prompt v2). Key-term match checks required and retracted terms only; 6 of the 20 held-out notes add filler the speaker did not say ([details](evals.md#what-key-term-match-does-not-catch)). A larger model scored 38/40, but the intervals overlap, so extraction stays on the fast tier.
-- Quality gates: Lighthouse accessibility 100 in 5 of 5 runs; axe reports no serious or critical violation on three routes in two themes; 18 of 18 Playwright tests passed in the T19 run (24 of 24 on 2026-12-24, after later additions).
+- Quality gates: Lighthouse accessibility 100 in 5 of 5 runs; axe reports no serious or critical violation on three routes in two themes; 18 of 18 Playwright tests passed in the T19 run (26 of 26 on 2026-12-24, after later additions).
 - Latency: replay p95 0.54 ms (server pipeline only); `claude-cli` p95 5983 ms, p50 4290 ms (3 runs of 30).
 
 ## What went wrong and what it taught

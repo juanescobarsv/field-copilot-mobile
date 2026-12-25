@@ -1,8 +1,9 @@
 import { openDatabaseAsync } from "expo-sqlite";
+import { openWithRetry } from "./open-retry";
 import type { SqlDb } from "./sql-db";
 
 export async function openExpoDb(name: string): Promise<SqlDb> {
-  const db = await openDatabaseAsync(name);
+  const db = await openWithRetry(() => openDatabaseAsync(name));
   return {
     exec: (sql) => db.execSync(sql),
     run: (sql, params = []) => {
