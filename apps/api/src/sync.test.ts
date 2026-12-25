@@ -10,7 +10,6 @@ const MINUTE = 60_000;
 type Pulled = {
   records: { workOrder: { id: string; title: string } }[];
   cursor: number;
-  head: number;
 };
 
 function setMutation(
@@ -304,16 +303,6 @@ describe("sync endpoints", () => {
     const after = await pull(between.cursor);
     expect(ids(after).sort()).toEqual(["wo-quick", "wo-slow"]);
   }, 15_000);
-
-  it("reports the newest sequence value, so a device can tell that the server started over", async () => {
-    const all = await pull(0);
-    expect(all.head).toBe(all.cursor);
-    expect(await pull(all.cursor + 500)).toMatchObject({
-      records: [],
-      cursor: all.cursor + 500,
-      head: all.head,
-    });
-  });
 
   it("rejects a malformed mutation with 400 and the issue path", async () => {
     const bad = { ...setMutation("m-1", "dev-a", NOW, "title", "x"), op: "rename" };

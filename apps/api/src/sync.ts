@@ -262,9 +262,6 @@ export async function syncRoutes(app: FastifyInstance, opts: { clock: Clock }) {
       [cursor, PULL_LIMIT],
     );
     const last = res.rows.at(-1);
-    const newest = await app.db.query<{ head: string }>(
-      "SELECT COALESCE(max(seq), 0) AS head FROM work_orders",
-    );
     // Read after the records: a conflict that lands in between moves its record past this cursor.
     const conflicts =
       node === undefined || !last
@@ -277,7 +274,6 @@ export async function syncRoutes(app: FastifyInstance, opts: { clock: Clock }) {
     return {
       records: res.rows.map((r) => ({ workOrder: toWorkOrder(r), registers: r.field_hlc })),
       cursor: last ? Number(last.seq) : cursor,
-      head: Number(newest.rows[0]?.head ?? 0),
       conflicts,
     };
   });

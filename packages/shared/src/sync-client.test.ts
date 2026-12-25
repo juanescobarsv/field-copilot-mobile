@@ -299,28 +299,6 @@ describe("sync engine", () => {
     expect(orders.has("wo-hi")).toBe(true);
   });
 
-  it("reads everything again when the server is behind the device", async () => {
-    const t = manualTimers();
-    const { store, orders } = memStore();
-    store.setCursor(500);
-    // A new database: its sequence started over.
-    const server: PulledRecord[] = [{ workOrder: order("wo-new", { seq: 12 }), registers: {} }];
-    const seenCursors: number[] = [];
-    const transport: SyncTransport = {
-      push: async () => ({ acks: [], conflicts: [] }),
-      pull: async (cursor) => {
-        seenCursors.push(cursor);
-        const records = server.filter((r) => r.workOrder.seq > cursor);
-        return { records, cursor: records.at(-1)?.workOrder.seq ?? cursor, head: 12 };
-      },
-    };
-    const engine = createSyncEngine({ store, transport, timers: t.timers });
-    await engine.requestSync();
-    expect(orders.has("wo-new")).toBe(true);
-    expect(store.getCursor()).toBe(12);
-    expect(seenCursors).toEqual([400, 0, 0]);
-  });
-
   it("keeps unacked local edits on top of a pulled row", () => {
     const pulled: PulledRecord = {
       workOrder: order("wo-1", { title: "server" }),
