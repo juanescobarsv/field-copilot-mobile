@@ -2,6 +2,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  createHttpTransport,
+  createSyncEngine,
   fixedClock,
   type Mutation,
   type PullResponse,
@@ -172,6 +174,88 @@ describe("sqlite sync store and triggers", () => {
     model.syncStore.ack([again.mutationId]);
     model.refresh();
     expect(pillFor(model.view.getState(), "wo-1").label).toBe("Synced");
+  });
+
+  describe("refused edits", () => {
+    const refusal = { code: "validation_error", message: "invalid value" };
+    function setup(refuses: (value: unknown) => boolean, whilePushing: () => void = () => {}) {
+      const clock = fixedClock(START);
+      let n = 0;
+      const model = createAppModel({ db, clock, newId: () => `id-${++n}` });
+      model.syncStore.applyPulled([{ workOrder: seeded, registers: {} }]);
+      model.refresh();
+      const delivered: unknown[] = [];
+      const transport = createHttpTransport("http://x", async (_url, init) => {
+        if (init?.method !== "POST") {
+          const records = [{ workOrder: { ...seeded, site: "Plant 5", seq: 9 }, registers: {} }];
+          return Response.json({ records, cursor: 9 });
+        }
+        const { mutations } = JSON.parse(String(init.body)) as { mutations: Mutation[] };
+        const values = mutations.map((m) => ("value" in m ? m.value : null));
+        whilePushing();
+        if (values.some(refuses)) return Response.json({ error: refusal }, { status: 400 });
+        delivered.push(...values);
+        const acks = mutations.map((m) => ({ mutationId: m.mutationId, status: "applied" }));
+        return Response.json({ acks, conflicts: [] });
+      });
+      const engine = createSyncEngine({
+        store: model.syncStore,
+        transport,
+        timers: { setTimeout: () => 0, clearTimeout: () => {} },
+        onEvent: model.onSyncEvent,
+      });
+      return { model, engine, delivered };
+    }
+
+    it("keeps the refused text on screen through the pull that follows", async () => {
+      const { model, engine } = setup((v) => v === "Refused");
+      model.editField("wo-1", "title", "Refused");
+      await engine.requestSync();
+      expect(readOutbox(db)).toEqual([]);
+      await engine.requestSync();
+      expect(readWorkOrders(db)[0]).toMatchObject({ title: "Refused", site: "Plant 5" });
+      expect(pillFor(model.view.getState(), "wo-1").label).toBe("Not synced");
+    });
+
+    it("does not mark a record when a newer edit of the field was made during the push", async () => {
+      let edited = false;
+      const { model, engine, delivered } = setup(
+        (v) => v === "Refused",
+        () => {
+          if (edited) return;
+          edited = true;
+          model.editField("wo-1", "title", "Newer");
+        },
+      );
+      model.editField("wo-1", "title", "Refused");
+      await engine.requestSync();
+      expect(delivered).toEqual(["Newer"]);
+      expect(pillFor(model.view.getState(), "wo-1").label).toBe("Synced");
+    });
+
+    it("still marks the record when the newer edit is of another field", async () => {
+      let edited = false;
+      const { model, engine, delivered } = setup(
+        (v) => v === "Refused",
+        () => {
+          if (edited) return;
+          edited = true;
+          model.editField("wo-1", "notes", "Other");
+        },
+      );
+      model.editField("wo-1", "title", "Refused");
+      await engine.requestSync();
+      expect(delivered).toEqual(["Other"]);
+      expect(pillFor(model.view.getState(), "wo-1").label).toBe("Not synced");
+    });
+
+    it("still pulls when a refused edit cannot be merged", () => {
+      const { model } = setup(() => false);
+      const edit = model.editField("wo-1", "title", "x");
+      model.syncStore.setAside({ ...edit, field: "status", op: "set", value: "gone" }, "400");
+      model.syncStore.applyPulled([{ workOrder: { ...seeded, title: "Server" }, registers: {} }]);
+      expect(readWorkOrders(db)[0]).toMatchObject({ title: "Server", status: "open" });
+    });
   });
 
   it("replaces characters the server cannot store when an edit is saved", () => {

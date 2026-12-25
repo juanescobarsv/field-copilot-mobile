@@ -137,7 +137,7 @@ function describeEvent(e: SyncEvent): string {
     case "push":
       return `Pushed ${e.sent}, acked ${e.acked}, conflicts ${e.conflicts}`;
     case "rejected":
-      return `Server refused ${e.field} on ${e.workOrderId}, kept on this device only: ${e.error}`;
+      return `Server refused ${e.field} on ${e.workOrderId}: ${e.error}`;
     case "pull":
       return `Pulled ${e.records} ${e.records === 1 ? "record" : "records"}, cursor ${e.cursor}`;
     case "retry":

@@ -133,6 +133,12 @@ export function readWorkOrders(db: SqlDb): WorkOrder[] {
   });
 }
 
+export function readSetAside(db: SqlDb): Mutation[] {
+  return db
+    .all("SELECT mutation FROM set_aside ORDER BY created_at, mutation_id")
+    .map((raw) => Mutation.parse(JSON.parse(OutboxRow.parse(raw).mutation)));
+}
+
 export function readOutbox(db: SqlDb): Mutation[] {
   return db
     .all("SELECT mutation FROM outbox ORDER BY seq")
