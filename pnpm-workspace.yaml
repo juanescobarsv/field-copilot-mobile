@@ -10,3 +10,6 @@ allowBuilds:
 # Test-only jsdom 26 (via jest-expo) pins parse5 7, affected by a denial of service fixed in 8.1.1.
 overrides:
   parse5: ^8.1.1
+permissions:
+  expo-sqlite:
+    skills: false
