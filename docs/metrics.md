@@ -20,10 +20,10 @@ Single export each, so no spread (the output is deterministic for a given source
 
 | Export                             | JS files | Raw         | Gzip        | All exported files, raw |
 | ---------------------------------- | -------- | ----------- | ----------- | ----------------------- |
-| web (`expo export --platform web`) | 13       | 1,762,205 B | 461,047 B   | 6,228,282 B             |
-| `expo export --platform ios`       | 1        | 3,238,470 B | 1,412,459 B | 6,814,771 B             |
+| web (`expo export --platform web`) | 13       | 1,771,447 B | 465,353 B   | 6,237,524 B             |
+| `expo export --platform ios`       | 1        | 3,255,593 B | 1,421,323 B | 6,831,894 B             |
 
-The web figure was 501,532 B gzip earlier on 2026-12-24, before the zod language files were left out (`metro.config.js`).
+The web figure was 501,532 B gzip earlier on 2026-12-24, before the zod language files were left out (`metro.config.js`), and 461,047 B right after that. The offline data safety changes and the route background fix came later.
 
 Limit: the web figure is the sum of all chunks, not the first-load set. Static assets (fonts, images) are in the last column only. The iOS bundle is what Metro emits, not an installed app size.
 

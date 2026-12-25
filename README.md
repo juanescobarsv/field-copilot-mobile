@@ -18,7 +18,7 @@ The GIF above is an 8 s slideshow of the four screenshots below (light and dark,
 - **Problem it solves:** Technicians dictate updates with poor connectivity, and two devices can edit the same record while offline.
 - **Key capabilities:** field extraction with confidence and evidence, sent as frames over a stream once the model has answered; offline edit queue in SQLite; per-field last-writer-wins merge on a hybrid logical clock; Sync log that shows both values of a conflict; light and dark themes.
 - **Tech stack:** TypeScript, Expo SDK 58, Expo Router, expo-sqlite, Zustand, Fastify, WebSocket (ws, native client only), NDJSON streaming, Postgres 18, Zod, structured outputs with schema repair, Vitest, Jest, fast-check, Playwright, axe-core, Maestro (flows committed, not run), Vercel, Neon.
-- **Results (measured, 2026-12-02, one Apple M4 Pro laptop):** held-out extraction key-term match 0.850 (17/20 cases; it checks that required terms are present, not that nothing was added) with 0/4 injection attempts followed; offline exactly-once property run in CI reports `exactly_once` equal to `edits` on every seed checked (for example 756 of 756); Lighthouse accessibility 100 in 5 of 5 runs; web export 461,047 B gzip JS (2026-12-24); end-of-dictation to done p95 5983 ms with the local `claude-cli` provider (3 runs of 30). Details and limits: [docs/metrics.md](docs/metrics.md), [docs/evals.md](docs/evals.md).
+- **Results (measured, 2026-12-02, one Apple M4 Pro laptop):** held-out extraction key-term match 0.850 (17/20 cases; it checks that required terms are present, not that nothing was added) with 0/4 injection attempts followed; offline exactly-once property run in CI reports `exactly_once` equal to `edits` on every seed checked (for example 756 of 756); Lighthouse accessibility 100 in 5 of 5 runs; web export 465,353 B gzip JS (2026-12-24); end-of-dictation to done p95 5983 ms with the local `claude-cli` provider (3 runs of 30). Details and limits: [docs/metrics.md](docs/metrics.md), [docs/evals.md](docs/evals.md).
 - **Public demo mode:** `PUBLIC_DEMO=1` makes the API read-only and replay-only: recorded data, no live model calls, no database writes. See [Public demo mode](#public-demo-mode).
 - **Status and version:** v1.0.0, 2026-12-02.
 - **Data:** Synthetic. 12 seeded work orders, 60 synthetic transcripts, recorded transcript fixtures. No real technician speech.
@@ -39,12 +39,12 @@ Field work happens where the signal is weak. An update dictated in a basement pl
 - Work offline. Edits go to SQLite and an outbox in one transaction. A capture is stored before extraction starts and stays until you accept or discard it; offline it waits as "Queued for extraction".
 - Reconnect and sync. The outbox drains in order with stable mutation ids, so retries never double-apply.
 - Resolve conflicts by rule: the later hybrid-clock write wins per field, and an edit always counts as later than what its author had on screen. List items merge by element id. When two people edit without seeing each other, both devices list both values in the Sync log.
-- Search today's records, with a sync status pill (synced, pending n, conflict) and deep links.
+- Search all records, with a sync status pill (synced, pending n, conflict, not synced) and deep links.
 - Use light and dark themes. axe finds no serious or critical issue on any route.
 
 ## Screenshots
 
-Captured from the deployed demo on 2026-12-02 with a Playwright browser whose requests went through `vercel curl`.
+Retaken on 2026-12-24 from the current app in public demo mode.
 
 ![Capture screen, light theme, with extracted fields, confidence meters and a labelled transcript fixture](docs/screenshots/capture-light.png)
 ![Capture screen, dark theme, with extracted fields and confidence meters](docs/screenshots/capture-dark.png)
@@ -122,7 +122,7 @@ Key points. Full detail in [docs/architecture.md](docs/architecture.md).
 
 | Metric                                                                          | Value (from real runs)                                                                                                                                                                                                                                                  |
 | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit tests                                                                      | shared 41, ai 49, metrics 8, api 86, mobile 151: 335 in total (local run on a clean clone, 2026-12-24)                                                                                                                                                                  |
+| Unit tests                                                                      | shared 41, ai 49, metrics 8, api 87, mobile 151: 336 in total (CI on main, 2026-12-24)                                                                                                                                                                                  |
 | e2e                                                                             | 34 of 34 Playwright tests: 31 in the chromium and demo projects, 3 in public-demo (local run on a clean clone, 2026-12-24)                                                                                                                                              |
 | Eval, held-out (n=20, replay of recorded `claude-haiku-5-5` output, 2026-12-02) | precision 0.948, recall 0.982, key-term match 0.850 (Wilson 95% CI 0.640 to 0.948), injection followed 0/4. 6 of the 20 notes add filler the speaker did not say, and key-term match does not penalise it ([details](docs/evals.md#what-key-term-match-does-not-catch)) |
 | Lighthouse (n=5, local server, slow-4G simulation)                              | accessibility 100, best practices 96, SEO 100, performance 56 to 69, LCP about 12.7 s (2026-12-02). On 2026-12-24, with compression, an API and 80 ms latency: performance 77 to 78, layout shift 0                                                                     |
@@ -196,7 +196,7 @@ CI runs these setup steps on a fresh checkout with `scripts/quickstart-smoke.sh`
 
 - Every route not on a small read allowlist returns 403 `{"error":"demo_read_only"}`. That includes `POST /api/sync` and the `/ws/extract` WebSocket.
 - `POST /api/extract/stream` replays the recorded extraction for the two bundled sample transcripts. An unknown input gets a message that the demo replays recorded examples. No LLM, Anthropic, `claude-cli`, GitHub or other external call is made.
-- The web client shows the banner "Public demo: read-only, recorded data" and never pushes edits. Edits stay on the device.
+- The web client shows the banner "Public demo: read-only, recorded data" and does not push edits once `/health` has reported demo mode. The server refuses any push made before that. Edits stay on the device.
 - Request bodies are capped, each client (an IPv4 address or an IPv6 /64) is rate limited per route (in memory, per instance), and errors expose no stack traces or connection details.
 - The database role for the demo should be SELECT-only. Owner steps: [docs/publish-demo.md](docs/publish-demo.md). Design and the list of mutating entry points: [ADR](docs/decisions/public-demo.md).
 
@@ -209,11 +209,11 @@ The web export is static; one Node function (`api/index.mjs`) wraps the Fastify 
 3. Set `PUBLIC_DEMO=1` and `AI_PROVIDER=replay` in Vercel, for every environment that should run the API, then deploy.
 4. The deployment is public (Deployment Protection off). Check `/health` (`db:"ok"`) and that a POST to `/api/sync` returns 403 `demo_read_only`.
 
-Screenshots of the deployed capture and records screens (light and dark) are in `docs/screenshots`. Smoke tests hit the public URL directly.
+Screenshots of the capture and records screens (light and dark) are in `docs/screenshots`. Smoke tests hit the public URL directly.
 
 ### Security note
 
-Outside public demo mode, `/api/sync` and `/api/extract/stream` have no authentication and no rate limit. The public demo is protected by Public demo mode (`PUBLIC_DEMO=1`): read-only, replay-only, rate limited per IP. The deployed function refuses to start on Vercel unless `PUBLIC_DEMO=1`. For local runs the budget guard (`DAILY_BUDGET_USD`, per bucket and day) caps live-provider spend, the API and the database listen on loopback only (`API_HOST` changes the API), and `/ws/extract` accepts browser pages from local origins only. For a public deployment use [Public demo mode](#public-demo-mode); the full app still has no auth. The web build sends `X-Content-Type-Options: nosniff` and `frame-ancestors 'none'`.
+Outside public demo mode, `/api/sync` and `/api/extract/stream` have no authentication and no rate limit. The public demo is protected by Public demo mode (`PUBLIC_DEMO=1`): read-only, replay-only, rate limited per IP. The deployed function refuses to start on Vercel unless `PUBLIC_DEMO=1`. For local runs the budget guard (`DAILY_BUDGET_USD`, per bucket and day) caps live-provider spend, the API and the database listen on loopback only (`API_HOST` changes the API), and `/ws/extract` accepts browser pages only from this machine, from the API's own IP address, or from an origin listed in `WS_ALLOWED_ORIGINS`. For a public deployment use [Public demo mode](#public-demo-mode); the full app still has no auth. The web build sends `X-Content-Type-Options: nosniff` and `frame-ancestors 'none'`.
 
 Not run on a native simulator. Maestro flows are in `apps/mobile/maestro` and documented in [docs/testing-mobile.md](docs/testing-mobile.md). There is no single `pnpm demo` command.
 

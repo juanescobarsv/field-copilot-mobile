@@ -57,7 +57,7 @@ flowchart LR
 
 1. Dictate. A `TranscriptSource` emits timed segments (partial or final). The extraction client sends `start`, `partial`, `final`, `end` frames. The server runs `extractFields` on the cumulative transcript at each final-segment boundary and at `end`, diffs against the last emitted values, and streams `field {name, value, confidence, evidence}` frames, then `done {latencyMs, calls, repairs}`. The review step shows confidence and evidence; fields the user edits are locked against later frames. Accept writes one mutation per changed field, adds new notes below the current ones and saves the transcript. Discard drops the capture.
 2. Offline. Every edit goes to SQLite and the outbox in one transaction. Every capture is stored before extraction starts and leaves the queue only on Accept or Discard; offline ones wait as "Queued for extraction", and a failed extraction stops the queue until Retry or the next reconnect. On reconnect the sync client drains the outbox in order (same mutation ids on retry), pulls changed records since its cursor, and merges them with the same pure function the server uses. An edit the server refuses as invalid is set aside on the device ("Not synced") so the rest of the queue still goes out; editing the field again replaces it. A push the server refuses because the device clock is ahead is stamped again from the server time in the answer. Pulls run even when the push fails. Each pull also returns the conflicts on those records that involve this device; they show in the Sync log screen.
-3. Records. Today's records from SQLite, searched with `LIKE` over title, site, asset and notes, each with a sync status pill (synced, pending n, conflict). Deep link `/records/<id>`.
+3. Records. All records from SQLite, searched in memory over title, site, asset and notes, each with a sync status pill (synced, pending n, conflict, not synced). Deep link `/records/<id>`.
 
 ## Merge rule
 
@@ -65,11 +65,11 @@ Scalar field: the higher HLC wins (last writer wins). List field: each element i
 
 ## Provider and budget
 
-`AI_PROVIDER` (Zod-validated env) selects `replay` (recorded responses keyed by prompt version and transcript prefix), `claude-cli` (local subscription) or `api` (contract-tested only; the server passes it no key, so it cannot run). The budget guard reserves a daily call slot in Postgres before every live call, per bucket (`extract`, `judge`), and refuses with a typed error. Replay never touches the budget. The transcript is untrusted: it is wrapped in delimiters, never concatenated into instructions, and any `evidence` that is not a substring of the transcript caps that field's confidence.
+`AI_PROVIDER` (Zod-validated env) selects `replay` (recorded responses keyed by prompt version and transcript prefix), `claude-cli` (local subscription) or `api` (contract-tested only; the server passes it no key, so it cannot run). The budget guard reserves a daily call slot in Postgres before every live call the server makes, per bucket (`extract`, `judge`), and refuses with a typed error. Replay never touches the budget, and live eval runs do not pass it. The transcript is untrusted: it is wrapped in delimiters, never concatenated into instructions, and any `evidence` that is not a substring of the transcript caps that field's confidence.
 
 ## Deployment (P-5, P-6)
 
-Vercel project, public read-only demo (`PUBLIC_DEMO=1`). Static Expo web export plus one Node function that wraps the Fastify app (HTTP routes only). Vercel functions cannot hold WebSockets, so the deployed demo streams the same frames as NDJSON over one HTTP response, driven by a recorded transcript fixture. `AI_PROVIDER=replay`, Neon Postgres. COOP and COEP headers are set so expo-sqlite (wasm) runs on web. Locally and in CI, the WebSocket path is the default.
+Vercel project, public read-only demo (`PUBLIC_DEMO=1`). Static Expo web export plus one Node function that wraps the Fastify app (HTTP routes only). Vercel functions cannot hold WebSockets, so the deployed demo streams the same frames as NDJSON over one HTTP response, driven by a recorded transcript fixture. `AI_PROVIDER=replay`, Neon Postgres. COOP and COEP headers are set so expo-sqlite (wasm) runs on web. Every web build uses NDJSON, locally and in CI too. Only the native app uses the WebSocket.
 
 ## Observability
 

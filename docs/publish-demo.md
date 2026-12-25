@@ -1,8 +1,6 @@
 # Publish the demo (owner steps)
 
-Nothing here has been run. The agent that wrote it cannot and did not touch Vercel, Neon, repository visibility or GitHub settings.
-
-The repository and the demo are now public (https://field-copilot-mobile.vercel.app); this runbook records how the public demo was set up.
+These are the owner's steps, written before the demo went public. The agent that wrote them ran none of them. The repository and the demo are now public (https://field-copilot-mobile.vercel.app).
 
 ## 1. Read-only database role (Neon)
 
