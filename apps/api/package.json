@@ -14,10 +14,10 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@fastify/websocket": "^11.3.7",
+    "@fastify/websocket": "^11.3.8",
     "@field/ai": "workspace:*",
     "@field/shared": "workspace:*",
-    "fastify": "^5.12.8",
+    "fastify": "^5.12.10",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
@@ -28,8 +28,8 @@
     "@types/ws": "^8.18.2",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10",
-    "fast-check": "^4.11.0",
-    "tsx": "^4.23.15",
+    "fast-check": "^5.0.1",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8",
     "vitest": "^5.1.2"
