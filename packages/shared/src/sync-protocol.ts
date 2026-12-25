@@ -2,6 +2,9 @@ import { z } from "zod";
 import { Conflict, HlcSchema } from "./mutation.js";
 import { WorkOrder } from "./work-order.js";
 
+/** The server refuses a write whose clock is further ahead of its own than this. */
+export const MAX_CLOCK_SKEW_MS = 5 * 60_000;
+
 export const RegisterSchema = z.object({
   field: z.string(),
   itemId: z.string().optional(),
@@ -22,6 +25,8 @@ export const PullResponse = z.object({
     z.object({ workOrder: WorkOrder, registers: z.record(z.string(), RegisterSchema) }),
   ),
   cursor: z.number().int().nonnegative(),
+  /** Conflicts on these records in which the asking device won or lost. */
+  conflicts: z.array(Conflict).optional(),
 });
 export type PullResponse = z.infer<typeof PullResponse>;
 export type PulledRecord = PullResponse["records"][number];

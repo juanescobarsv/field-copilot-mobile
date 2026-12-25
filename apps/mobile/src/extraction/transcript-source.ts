@@ -25,6 +25,7 @@ export type FixtureTimers = {
 };
 
 export const FIXTURE_LABEL = TRANSCRIPT_FIXTURE_LABEL;
+export const DEVICE_LABEL = "On-device dictation";
 
 export function createFixtureSource(
   fixture: TranscriptFixture,
@@ -74,7 +75,7 @@ export function createDeviceSource(speech: SpeechModule, lang = "en-US"): Transc
   let generation = 0;
   return {
     id: "device",
-    label: "On-device dictation",
+    label: DEVICE_LABEL,
     start(h) {
       const mine = ++generation;
       void (async () => {
@@ -107,6 +108,55 @@ export function createDeviceSource(speech: SpeechModule, lang = "en-US"): Transc
       for (const s of subs) s.remove();
       subs = [];
     },
+  };
+}
+
+/**
+ * Listens to a dictation until it ends, whatever happens to the extraction. The text goes to
+ * `keep` first; `live` passes the same events on to an extraction, which may fail or never start.
+ */
+export function createRecorder(
+  source: TranscriptSource,
+  keep: { onFinal(text: string): void; onStop(error?: Error): void },
+) {
+  let listener: TranscriptHandlers | undefined;
+  let unfinished = "";
+  let over = false;
+  const final = (text: string) => {
+    unfinished = "";
+    keep.onFinal(text);
+    listener?.onFinal(text);
+  };
+  const finish = (error?: Error) => {
+    if (over) return;
+    over = true;
+    // Words that were heard but never confirmed are still what the user said.
+    if (unfinished !== "") final(unfinished);
+    source.stop();
+    keep.onStop(error);
+    if (error) listener?.onError(error);
+    else listener?.onEnd();
+  };
+  const live: TranscriptSource = {
+    id: source.id,
+    label: source.label,
+    start: (handlers) => (listener = handlers),
+    stop: () => (listener = undefined),
+  };
+  return {
+    live,
+    record: () =>
+      source.start({
+        onPartial(text) {
+          if (over) return;
+          unfinished = text;
+          listener?.onPartial(text);
+        },
+        onFinal: (text) => (over ? undefined : final(text)),
+        onEnd: () => finish(),
+        onError: finish,
+      }),
+    stop: () => finish(),
   };
 }
 

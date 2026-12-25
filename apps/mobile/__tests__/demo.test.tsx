@@ -40,9 +40,9 @@ describe("public demo client", () => {
     const push = jest.fn();
     const t = demoTransport({ push, pull }, { isDemo: () => true, enable: jest.fn() });
     await expect(t.push([])).rejects.toThrow(DEMO_PUSH_REFUSED);
-    await t.pull(3);
+    await t.pull(3, "node-1");
     expect(push).not.toHaveBeenCalled();
-    expect(pull).toHaveBeenCalledWith(3);
+    expect(pull).toHaveBeenCalledWith(3, "node-1");
   });
 
   it("a demo_read_only refusal turns demo mode on, any other failure does not", async () => {
@@ -94,11 +94,13 @@ describe("public demo client", () => {
 
   it("demo store hides queued edits from the engine only while demo mode is on", () => {
     const queued = [{ mutationId: "m1" }];
-    const store = { readOutbox: jest.fn(() => queued), getCursor: () => 7 };
+    const store = { readOutbox: jest.fn(() => queued), getCursor: () => 7, nodeId: () => "node-1" };
     let on = false;
     const wrapped = demoStore(store as never, { isDemo: () => on });
     expect(wrapped.readOutbox(10)).toEqual(queued);
+    expect(wrapped.nodeId()).toBe("node-1");
     on = true;
+    expect(wrapped.nodeId()).toBeUndefined();
     expect(wrapped.readOutbox(10)).toEqual([]);
     expect(wrapped.getCursor()).toBe(7);
   });

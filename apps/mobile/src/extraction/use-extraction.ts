@@ -30,14 +30,22 @@ export function useExtraction(deps: UseExtractionDeps) {
 
   useEffect(() => stop, [stop]);
 
-  const start = useCallback(
-    (config: ExtractionConfig, source: TranscriptSource) => {
+  const clear = useCallback(
+    (next: ExtractionStatus) => {
       stop();
       setFields({});
       setTranscript("");
       setDone(null);
       setError(null);
-      setStatus("listening");
+      setStatus(next);
+    },
+    [stop],
+  );
+  const reset = useCallback(() => clear("idle"), [clear]);
+
+  const start = useCallback(
+    (config: ExtractionConfig, source: TranscriptSource) => {
+      clear("listening");
       const session = sessionRef.current;
       let settled = false;
       const settle = (next: "done" | "error", message?: string): boolean => {
@@ -73,7 +81,7 @@ export function useExtraction(deps: UseExtractionDeps) {
         onError: (e) => settle("error", e.message),
       });
     },
-    [deps, stop],
+    [deps, clear],
   );
 
   const edit = useCallback(
@@ -81,5 +89,5 @@ export function useExtraction(deps: UseExtractionDeps) {
     [],
   );
 
-  return { fields, status, transcript, done, error, start, stop, edit };
+  return { fields, status, transcript, done, error, start, reset, edit };
 }

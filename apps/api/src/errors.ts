@@ -6,21 +6,27 @@ export class AppError extends Error {
     readonly statusCode: number,
     readonly code: string,
     message: string,
+    /** Extra fields for the client, next to the code. */
+    readonly details: Record<string, number> = {},
   ) {
     super(message);
   }
 }
 
-export type ErrorBody = { error: { code: string; message: string; reqId: string } };
+export type ErrorBody = {
+  error: { code: string; message: string; reqId: string } & Record<string, unknown>;
+};
 
 export function errorHandler(err: FastifyError | Error, req: FastifyRequest, reply: FastifyReply) {
   let status = 500;
   let code = "internal_error";
   let message = "Internal server error";
+  let details = {};
   if (err instanceof AppError) {
     status = err.statusCode;
     code = err.code;
     message = err.message;
+    details = err.details;
   } else if (err instanceof ZodError) {
     status = 400;
     code = "validation_error";
@@ -32,6 +38,6 @@ export function errorHandler(err: FastifyError | Error, req: FastifyRequest, rep
   }
   if (status >= 500) req.log.error({ err }, "request failed");
   else req.log.warn({ code }, "request rejected");
-  const body: ErrorBody = { error: { code, message, reqId: req.id } };
+  const body: ErrorBody = { error: { ...details, code, message, reqId: req.id } };
   return reply.status(status).send(body);
 }

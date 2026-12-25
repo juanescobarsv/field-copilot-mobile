@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, View, type ScrollViewInstance } from "react-native";
 import { FIELD_NAMES, TRANSCRIPT_FIXTURES, finalTexts, type FieldName } from "@field/shared";
 import { useApp, useOrders, useView } from "../app-context";
+import type { QueuedCapture } from "../app-model";
 import {
   Button,
   ConfidenceMeter,
@@ -21,6 +22,8 @@ import {
   availableSources,
   createDeviceSource,
   createFixtureSource,
+  createRecorder,
+  DEVICE_LABEL,
   FIXTURE_LABEL,
   type FixtureTimers,
   type TranscriptSource,
@@ -63,44 +66,82 @@ function createQueuedSource(finals: string[]): TranscriptSource {
   };
 }
 
+/** Adds text on its own line below what is there, unless it is there already. */
+export function appendText(current: string, added: string): string {
+  const text = added.trim();
+  if (text === "" || `\n${current}\n`.includes(`\n${text}\n`)) return current;
+  return current.trim() === "" ? text : `${current}\n${text}`;
+}
+
+const labelOf = (capture: Pick<QueuedCapture, "fixtureId">) =>
+  capture.fixtureId === "" ? DEVICE_LABEL : FIXTURE_LABEL;
+
 export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
   const { colors, name: themeName, setMode } = useTheme();
   const model = useApp();
   const orders = useOrders();
   const { offline, queued, initialSync } = useView();
   const extractionDeps = useMemo(() => ({ connect: deps.connect }), [deps.connect]);
-  const { fields, status, transcript, done, error, start, stop, edit } =
+  const { fields, status, transcript, done, error, start, reset, edit } =
     useExtraction(extractionDeps);
   const [targetId, setTargetId] = useState<string | null>(null);
   const [speechError, setSpeechError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ count: number; title: string } | null>(null);
+  const [replaceNotes, setReplaceNotes] = useState(false);
+  const [sourceLabel, setSourceLabel] = useState(FIXTURE_LABEL);
+  const [recording, setRecording] = useState(false);
+  const recorder = useRef<{ stop(): void } | null>(null);
+  // The capture being extracted or reviewed. The ref is the lock: state lags behind one render.
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const activeRef = useRef<string | null>(null);
+  const setActive = useCallback((id: string | null) => {
+    activeRef.current = id;
+    setActiveId(id);
+  }, []);
 
   const target = orders.find((o) => o.id === targetId) ?? orders[0];
   const sources = availableSources(deps.env.platform);
-  const running = status === "listening";
+  const running = status === "listening" || recording;
+  const reviewing = status === "done" && activeId !== null;
+  const busy = running || reviewing;
+  const stuck = status === "error" && !busy && !offline;
+  const waiting = busy ? queued.filter((q) => q.id !== activeId) : queued;
 
   const scroll = useRef<ScrollViewInstance>(null);
   const resultY = useRef(0);
   const showResult = () => scroll.current?.scrollTo({ y: resultY.current, animated: true });
 
+  const extract = useCallback(
+    (capture: Omit<QueuedCapture, "finals">, source: TranscriptSource) => {
+      setActive(capture.id);
+      setSaved(null);
+      setSpeechError(null);
+      setReplaceNotes(false);
+      setSourceLabel(labelOf(capture));
+      if (capture.targetId !== "") setTargetId(capture.targetId);
+      start(extractionConfigFor(deps.env, capture.fixtureId), source);
+    },
+    [deps.env, setActive, start],
+  );
+
   const play = (fixtureId: string) => {
     const fixture = TRANSCRIPT_FIXTURES.find((f) => f.id === fixtureId);
     if (!fixture) return;
-    setSaved(null);
     showResult();
-    if (target) setTargetId(target.id);
-    if (offline) {
-      if (target)
-        model.queueCapture({ targetId: target.id, fixtureId, finals: finalTexts(fixture) });
-      return;
-    }
-    setSpeechError(null);
-    start(extractionConfigFor(deps.env, fixtureId), createFixtureSource(fixture, deps.timers));
+    const later = offline || reviewing;
+    if (!later) activeRef.current = fixtureId;
+    const capture = model.queueCapture({
+      targetId: target?.id ?? "",
+      fixtureId,
+      finals: finalTexts(fixture),
+    });
+    if (later) return;
+    extract(capture, createFixtureSource(fixture, deps.timers));
   };
 
   const dictate = async () => {
-    setSaved(null);
-    if (target) setTargetId(target.id);
+    if (running || recorder.current) return;
+    const failed = status === "error" ? activeRef.current : null;
     let speech: SpeechModule;
     try {
       speech = await deps.loadSpeech();
@@ -108,40 +149,101 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
       setSpeechError(e instanceof Error ? e.message : String(e));
       return;
     }
+    if (recorder.current) return;
+    // The user may have started something else while the module loaded: then only record.
+    const live = !model.view.getState().offline && [null, failed].includes(activeRef.current);
+    const capture = { targetId: target?.id ?? "", fixtureId: "" };
+    let id: string | null = null;
+    const dictation = createRecorder(createDeviceSource(speech), {
+      onFinal(text) {
+        if (id !== null) return model.addToCapture(id, text);
+        id = model.queueCapture({ ...capture, finals: [text] }).id;
+        if (live) setActive(id);
+      },
+      onStop(e) {
+        recorder.current = null;
+        setRecording(false);
+        if (e) setSpeechError(e.message);
+      },
+    });
+    recorder.current = dictation;
+    setRecording(true);
     setSpeechError(null);
-    start(extractionConfigFor(deps.env, ""), createDeviceSource(speech));
+    if (live) extract({ ...capture, id: "dictation" }, dictation.live);
+    dictation.record();
   };
+  useEffect(() => () => recorder.current?.stop(), []);
+
+  const notesAfter = (current: string, added: string) =>
+    replaceNotes ? added : appendText(current, added);
 
   const accept = () => {
-    if (!target) return;
+    if (!target || activeId === null) return;
+    const heard = queued.find((q) => q.id === activeId)?.finals.join(" ") ?? "";
     let count = 0;
-    for (const name of FIELD_NAMES) {
-      const value = fields[name]?.value;
-      if (value === undefined || value === target[name]) continue;
+    const save = (name: FieldName | "transcript", value: string) => {
+      if (value === target[name]) return;
       model.editField(target.id, name, value);
       count += 1;
+    };
+    for (const name of FIELD_NAMES) {
+      const value = fields[name]?.value;
+      if (value === undefined) continue;
+      save(name, name === "notes" ? notesAfter(target.notes, value) : value);
     }
+    save("transcript", appendText(target.transcript, heard));
+    // Last, so a failed save leaves the capture in the queue.
+    model.removeCapture(activeId);
+    setActive(null);
     setSaved({ count, title: target.title });
+  };
+
+  const discard = (id: string) => {
+    model.removeCapture(id);
+    if (id !== activeRef.current) return;
+    setActive(null);
+    reset();
   };
 
   useEffect(() => {
     if (status === "done") showResult();
   }, [status]);
 
-  const reviewing = status === "done" && saved === null;
-  const busy = status === "listening" || reviewing;
-
+  const wasOffline = useRef(offline);
   useEffect(() => {
-    if (offline || busy || queued.length === 0) return;
-    const item = model.takeQueued();
-    if (!item) return;
-    /* eslint-disable react-hooks/set-state-in-effect */
-    setSaved(null);
-    setTargetId(item.targetId);
-    setSpeechError(null);
-    /* eslint-enable react-hooks/set-state-in-effect */
-    start(extractionConfigFor(deps.env, item.fixtureId), createQueuedSource(item.finals));
-  }, [offline, busy, queued.length, model, start, deps.env]);
+    const reconnected = wasOffline.current && !offline;
+    wasOffline.current = offline;
+    if (offline || busy) return;
+    // After a failure the queue waits for a reconnect or for Retry: the next capture would only
+    // fail in the same way.
+    if (status === "error" ? !reconnected : activeRef.current !== null) return;
+    const [next] = queued;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (next) extract(next, createQueuedSource(next.finals));
+  }, [offline, busy, status, queued, extract]);
+
+  const currentValue = (name: FieldName, added: string) => {
+    if (!target) return null;
+    const hint = (text: string) => (
+      <Text style={{ color: colors.text2, fontFamily: fonts.sans, fontSize: 12 }}>{text}</Text>
+    );
+    if (name === "status") return hint(`Now: ${statusLabel(target.status)}`);
+    if (name === "title") return hint(`Now: ${target.title}`);
+    if (target.notes.trim() === "") return null;
+    if (!replaceNotes && appendText(target.notes, added) === target.notes) {
+      return hint("Already in the notes");
+    }
+    return (
+      <>
+        {hint(`${replaceNotes ? "Will be replaced" : "Kept above the new notes"}: ${target.notes}`)}
+        <Button
+          label={replaceNotes ? "Keep current notes" : "Replace current notes"}
+          variant="secondary"
+          onPress={() => setReplaceNotes(!replaceNotes)}
+        />
+      </>
+    );
+  };
 
   return (
     <Screen>
@@ -193,15 +295,25 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
             resultY.current = e.nativeEvent.layout.y;
           }}
         >
-          {queued.length > 0 ? (
+          {waiting.length > 0 ? (
             <Panel title={QUEUED_LABEL}>
-              {queued.map((q) => (
-                <Row
-                  key={q.id}
-                  label={q.finals.join(" ")}
-                  value={FIXTURE_LABEL}
-                  trailing={<StatusPill status="warning" label={QUEUED_LABEL} />}
-                />
+              {waiting.map((q) => (
+                <View key={q.id}>
+                  <Row
+                    label={q.finals.join(" ")}
+                    value={labelOf(q)}
+                    trailing={<StatusPill status="warning" label={QUEUED_LABEL} />}
+                  />
+                  {stuck ? (
+                    <View style={{ flexDirection: "row", gap: 8, padding: 12 }}>
+                      <Button
+                        label="Retry"
+                        onPress={() => extract(q, createQueuedSource(q.finals))}
+                      />
+                      <Button label="Discard" variant="secondary" onPress={() => discard(q.id)} />
+                    </View>
+                  ) : null}
+                </View>
               ))}
             </Panel>
           ) : null}
@@ -209,11 +321,12 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
           <Panel title="Live transcript">
             <View style={{ padding: 12, gap: 8 }}>
               <Text style={{ color: colors.text2, fontFamily: fonts.mono, fontSize: 12 }}>
-                {FIXTURE_LABEL}
+                {sourceLabel}
               </Text>
               <Text style={{ color: colors.text, fontFamily: fonts.sans, fontSize: 14 }}>
                 {transcript === "" ? "Nothing captured yet." : transcript}
               </Text>
+              {recording ? <StatusPill status="warning" label="Listening" /> : null}
               {status === "listening" ? <StatusPill status="warning" label="Extracting" /> : null}
               {status === "done" ? (
                 <StatusPill status="good" label={`Done in ${done?.latencyMs ?? 0} ms`} />
@@ -254,6 +367,7 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
                       </Text>
                     </>
                   )}
+                  {reviewing && target ? currentValue(name, String(f.value)) : null}
                   {f.edited ? (
                     <Text style={{ color: colors.text2, fontFamily: fonts.mono, fontSize: 12 }}>
                       Edited by you
@@ -278,7 +392,7 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
             {reviewing ? (
               <View style={{ padding: 12, gap: 8 }}>
                 <Button testID="accept" label="Accept" onPress={accept} disabled={!target} />
-                <Button label="Discard" variant="secondary" onPress={stop} />
+                <Button label="Discard" variant="secondary" onPress={() => discard(activeId)} />
               </View>
             ) : null}
             {saved ? (
