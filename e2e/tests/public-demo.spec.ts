@@ -15,6 +15,11 @@ test("public demo: banner, recorded read flow, replay, blocked write", async ({ 
   await expect(page.getByText("Sample", { exact: true }).first()).toBeVisible();
 
   await page.getByRole("tab", { name: "Capture" }).click();
+  await expect(page.getByText("Turn a dictated field update into a work-order edit")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Source", exact: true })).toHaveAttribute(
+    "href",
+    "https://github.com/juanescobarsv/field-copilot-mobile",
+  );
   const streamed = page.waitForResponse("**/api/extract/stream");
   await page.getByRole("button", { name: /Play Condenser fan motor/ }).click();
   const body = await (await streamed).text();

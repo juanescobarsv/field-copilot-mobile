@@ -15,7 +15,8 @@ export interface SessionLimits {
 }
 
 export const DEFAULT_SESSION_LIMITS: SessionLimits = {
-  maxPending: 8,
+  // A whole capture can arrive at once: start, every segment and end.
+  maxPending: 52,
   maxSegments: 50,
   maxTotalChars: 20_000,
 };
@@ -33,8 +34,10 @@ export interface ExtractionSession {
   close(): void;
 }
 
+const typeOf = (raw: unknown) => (raw as { type?: unknown } | null)?.type;
+
 function isBoundary(raw: unknown): boolean {
-  const type = (raw as { type?: unknown } | null)?.type;
+  const type = typeOf(raw);
   return type === "final" || type === "end";
 }
 
@@ -48,6 +51,7 @@ export function createExtractionSession(options: SessionOptions): ExtractionSess
   let tail: Promise<void> = Promise.resolve();
   let pending = 0;
   let queuedBoundaries = 0;
+  let waitingPartial: { raw: unknown; run: Promise<void> } | undefined;
   let totalChars = 0;
   let finals: string[] = [];
   let partial = "";
@@ -156,9 +160,26 @@ export function createExtractionSession(options: SessionOptions): ExtractionSess
     }
   }
 
+  /** Each partial replaces the one before it, so the queue holds at most one between other frames. */
+  function handlePartial(raw: unknown): Promise<void> {
+    if (waitingPartial) {
+      waitingPartial.raw = raw;
+      return waitingPartial.run;
+    }
+    const slot = { raw, run: tail };
+    slot.run = tail.then(() => {
+      if (waitingPartial === slot) waitingPartial = undefined;
+      return abort.signal.aborted ? undefined : process(slot.raw);
+    });
+    waitingPartial = slot;
+    tail = slot.run.catch(() => undefined);
+    return slot.run;
+  }
+
   return {
     handle(raw) {
       if (abort.signal.aborted) return Promise.resolve();
+      if (typeOf(raw) === "partial") return handlePartial(raw);
       if (pending >= limits.maxPending) {
         send({
           type: "error",
@@ -167,6 +188,7 @@ export function createExtractionSession(options: SessionOptions): ExtractionSess
         });
         return Promise.resolve();
       }
+      waitingPartial = undefined;
       pending++;
       if (isBoundary(raw)) queuedBoundaries++;
       const run = tail.then(() => {

@@ -1,3 +1,4 @@
+import { Link } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, View, type ScrollViewInstance } from "react-native";
 import { FIELD_NAMES, TRANSCRIPT_FIXTURES, finalTexts, type FieldName } from "@field/shared";
@@ -30,7 +31,7 @@ import {
   type SpeechModule,
 } from "../extraction/transcript-source";
 import { useTheme } from "../theme";
-import { fonts, statusLabel } from "../tokens";
+import { fonts, size, statusLabel } from "../tokens";
 
 export type CaptureDeps = {
   connect: UseExtractionDeps["connect"];
@@ -51,6 +52,11 @@ const FIELD_LABELS: Record<FieldName, string> = {
  */
 export const RECORD_LIST_HEIGHT = 292;
 const RECORD_SKELETON_ROWS = 7;
+
+const PROJECT_LINKS = [
+  ["Source", "https://github.com/juanescobarsv/field-copilot-mobile"],
+  ["Portfolio", "https://juanescobar.vercel.app"],
+] as const;
 
 export const QUEUED_LABEL = "Queued for extraction";
 
@@ -248,6 +254,9 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
   return (
     <Screen>
       <ScrollView ref={scroll} contentContainerStyle={{ gap: 12 }}>
+        <Text style={{ color: colors.text, fontFamily: fonts.sans, fontSize: 14 }}>
+          Turn a dictated field update into a work-order edit, even offline. Tap Play to try it.
+        </Text>
         <Panel title="Record to update">
           {target ? (
             <ScrollView nestedScrollEnabled style={{ maxHeight: RECORD_LIST_HEIGHT }}>
@@ -416,6 +425,24 @@ export function CaptureScreen({ deps }: { deps: CaptureDeps }) {
           variant="secondary"
           onPress={() => setMode(themeName === "dark" ? "light" : "dark")}
         />
+        <View style={{ flexDirection: "row", gap: 16 }}>
+          {PROJECT_LINKS.map(([label, href]) => (
+            <Link
+              key={label}
+              href={href}
+              accessibilityRole="link"
+              style={{
+                color: colors.accent,
+                fontFamily: fonts.sans,
+                fontSize: 14,
+                minHeight: size.touch,
+                textDecorationLine: "underline",
+              }}
+            >
+              {label}
+            </Link>
+          ))}
+        </View>
       </ScrollView>
     </Screen>
   );

@@ -25,6 +25,8 @@ export const PullResponse = z.object({
     z.object({ workOrder: WorkOrder, registers: z.record(z.string(), RegisterSchema) }),
   ),
   cursor: z.number().int().nonnegative(),
+  /** The newest sequence value on the server. Below the device's cursor, the server started over. */
+  head: z.number().int().nonnegative().optional(),
   /** Conflicts on these records in which the asking device won or lost. */
   conflicts: z.array(Conflict).optional(),
 });
