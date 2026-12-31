@@ -28,7 +28,7 @@
     "@types/ws": "^8.18.2",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10",
-    "fast-check": "^4.11.0",
+    "fast-check": "^5.0.1",
     "tsx": "^4.23.16",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8",
